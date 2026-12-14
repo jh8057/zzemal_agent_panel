@@ -73,14 +73,14 @@ export function createApp(options: AppOptions = {}) {
 
   app.get('/api/events', (c) => c.json({ events: events.list(Number(c.req.query('limit') ?? 50)) }));
 
-  // Live activity: one `snapshot` (newest first), then an `event` each time a row is added or changes.
+  // Live activity: one `snapshot` (50 newest plus every open call, newest first), then an `event` each time a row is added or changes.
   app.get('/api/events/stream', (c) =>
     streamSSE(c, async (stream) => {
       const send = (event: string, data: unknown, id?: string) =>
         stream.writeSSE({ event, data: JSON.stringify(data), id }).catch(() => {});
       // Read the snapshot and subscribe in the same tick so no event falls between them;
       // writes are queued in order, so live events always follow the snapshot.
-      const snapshot = events.list(50);
+      const snapshot = events.snapshot(50);
       const unsubscribe = events.subscribe((e) => void send('event', e, String(e.id)));
       void send('snapshot', snapshot);
       const ping = setInterval(() => void send('ping', {}), pingMs);

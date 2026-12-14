@@ -111,6 +111,22 @@ export class EventStore {
     return (this.db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT ?').all(n) as Row[]).map(toEvent);
   }
 
+  /** Calls still running or waiting for approval, newest first, however old they are. */
+  listOpen(limit = 200): ActivityEvent[] {
+    return (
+      this.db
+        .prepare("SELECT * FROM events WHERE status IN ('running', 'waiting_approval') ORDER BY id DESC LIMIT ?")
+        .all(limit) as Row[]
+    ).map(toEvent);
+  }
+
+  /** What a new client needs: the `limit` newest calls plus every open call, newest first. */
+  snapshot(limit = 50): ActivityEvent[] {
+    const recent = this.list(limit);
+    const ids = new Set(recent.map((e) => e.id));
+    return [...recent, ...this.listOpen().filter((e) => !ids.has(e.id))].sort((a, b) => b.id - a.id);
+  }
+
   subscribe(fn: (e: ActivityEvent) => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
