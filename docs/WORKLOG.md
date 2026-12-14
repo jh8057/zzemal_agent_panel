@@ -9,3 +9,5 @@
 ## 2026-12-15
 
 - Backlog 2 (panel buttons, PR #2): `panel.config.json` with 6 buttons, `GET /api/panel`, `POST /api/actions/:id` running fake tools (unknown tools refused with 403), Panel tab grid and result card. Open: risky-tool approval and per-button allow lists wait for item 5.
+- Backlog 3 (activity timeline, PR #3, stacked on PR #2): SQLite event store via built-in `node:sqlite` (Node >= 22.13), `GET /api/events`, SSE `/api/events/stream` (snapshot then live events), panel presses logged, fake event generator (`FAKE_EVENTS=0` turns it off), Activity tab with status cards and timeline. Open: approve / reject on waiting cards comes with item 6.
+- Backlog 4 (dashboard, PR #4, stacked on PR #3): `GET /api/dashboard` (fake), Dashboard tab with clock, schedule, builds and records; back to the dashboard after 3 idle minutes; jump to the Activity tab and highlight a newly arrived approval request. SSE subscription moved up to `App`. Open: approve / reject buttons (item 6).
