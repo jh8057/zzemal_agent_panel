@@ -25,7 +25,7 @@ Vite + React + TypeScript (PWA) · Node + Hono · official MCP TypeScript SDK ·
 
 ## Configuration and secrets
 
-Machine-specific values (LAN address, pairing code) live in `.env`, which is git-ignored. See `.env.example`. Never commit real values.
+Machine-specific values (port, LAN address, pairing code) live in `.env` at the repo root, which is git-ignored and loaded when the server starts (variables already set in the shell win). See `.env.example`. Never commit real values.
 
 ## Development
 

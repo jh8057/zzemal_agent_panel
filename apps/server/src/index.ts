@@ -3,6 +3,9 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { relative } from 'node:path';
 import { createApp } from './app.js';
+import { loadRootEnv } from './env.js';
+
+loadRootEnv(); // repo-root .env (git-ignored); shell variables still win
 
 const port = Number(process.env.PORT ?? 8787);
 // Built web app: apps/web/dist, relative to the process working directory as serveStatic expects.
