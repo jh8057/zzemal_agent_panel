@@ -29,4 +29,14 @@ Machine-specific values (LAN address, pairing code) live in `.env`, which is git
 
 ## Development
 
+```bash
+npm install
+npm run dev:server   # terminal 1: API on :8787
+npm run dev:web      # terminal 2: UI on :5173, proxies /api to :8787
+npm test
+npm run build && npm start   # one server on :8787 serves the API and the built iPad UI
+```
+
+On the iPad: open `http://<mac-mini-lan-address>:8787` in Safari, then Share → Add to Home Screen. Regenerate icons with `node scripts/make-icons.mjs`.
+
 See [CLAUDE.md](CLAUDE.md) for conventions and [docs/PLAN.md](docs/PLAN.md) for the plan.
