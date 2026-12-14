@@ -5,6 +5,8 @@ import { relative } from 'node:path';
 import { createApp } from './app.js';
 import { loadRootEnv } from './env.js';
 import { loadPanelConfig } from './panel.js';
+import { EventStore } from './events.js';
+import { startFakeEvents } from './fakeEvents.js';
 
 loadRootEnv(); // repo-root .env (git-ignored); shell variables still win
 
@@ -16,7 +18,13 @@ const webRoot = existsSync(webDist) ? relative(process.cwd(), webDist) || '.' : 
 // Buttons for the Panel tab: panel.config.json at the repo root.
 const panel = loadPanelConfig(fileURLToPath(new URL('../../../panel.config.json', import.meta.url)));
 
-const app = createApp({ webRoot, panel });
+// Activity events in SQLite (data/ is git-ignored).
+const dbPath = process.env.PANEL_DB ?? fileURLToPath(new URL('../../../data/panel.sqlite', import.meta.url));
+const events = new EventStore(dbPath);
+// Phase 1: fake agent activity unless FAKE_EVENTS=0.
+if (process.env.FAKE_EVENTS !== '0') startFakeEvents(events);
+
+const app = createApp({ webRoot, panel, events });
 
 serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, (info) => {
   console.log(`Panel server on http://localhost:${info.port}${webRoot ? '' : ' (API only: build apps/web to serve the UI)'}`);

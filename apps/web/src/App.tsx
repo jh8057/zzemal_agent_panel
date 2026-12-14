@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { DEFAULT_TAB, TABS, type TabId } from './tabs';
 import { useHealth, type ServerState } from './useHealth';
 import { PanelTab } from './PanelTab';
+import { ActivityTab } from './ActivityTab';
 
 const SERVER_LABEL: Record<ServerState, string> = {
   checking: '서버 확인 중',
@@ -26,7 +27,13 @@ export function App() {
       <main className="content" aria-labelledby={`tab-${tab}`}>
         <h1>{current.label}</h1>
         <p className="hint">{current.hint}</p>
-        {tab === 'panel' ? <PanelTab /> : <p className="placeholder">곧 채워질 화면이에요.</p>}
+        {tab === 'panel' ? (
+          <PanelTab />
+        ) : tab === 'activity' ? (
+          <ActivityTab />
+        ) : (
+          <p className="placeholder">곧 채워질 화면이에요.</p>
+        )}
       </main>
 
       <nav className="tabbar" role="tablist" aria-label="화면">
