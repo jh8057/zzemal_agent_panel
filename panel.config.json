@@ -1,0 +1,10 @@
+{
+  "buttons": [
+    { "id": "briefing", "label": "오늘 브리핑", "icon": "☀️", "tool": "fake.briefing" },
+    { "id": "build-status", "label": "야간 빌드 상태", "icon": "🛠️", "tool": "fake.build_status" },
+    { "id": "records", "label": "기록 요약", "icon": "📒", "tool": "fake.records_summary" },
+    { "id": "mood-lamp", "label": "무드등", "icon": "💡", "tool": "fake.mood_lamp" },
+    { "id": "focus", "label": "집중 25분", "icon": "⏱️", "tool": "fake.focus_timer" },
+    { "id": "stop-all", "label": "모두 멈춤", "icon": "⛔", "tool": "fake.stop_all" }
+  ]
+}

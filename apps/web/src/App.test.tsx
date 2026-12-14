@@ -5,7 +5,9 @@ import { App } from './App';
 
 describe('App', () => {
   beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      new Response(JSON.stringify(url === '/api/panel' ? { buttons: [] } : { ok: true }), { status: 200 }),
+    ));
   });
   afterEach(() => vi.unstubAllGlobals());
 

@@ -23,6 +23,12 @@ The panel server is both an MCP **client** (buttons call tools on registered MCP
 
 Vite + React + TypeScript (PWA) · Node + Hono · official MCP TypeScript SDK · SSE · SQLite. Runs on a home Mac mini on the local network. No paid services.
 
+## Panel buttons
+
+The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.json) (`id`, `label`, `tool`, optional `icon`). Pressing one calls `POST /api/actions/:id`; the server runs the button's tool and returns a result card (`title`, `status`, `lines`). `GET /api/panel` lists the buttons.
+
+In Phase 1 every tool is a fake (`fake.briefing`, `fake.build_status`, `fake.records_summary`, `fake.mood_lamp`, `fake.focus_timer`, `fake.stop_all`) with no effect outside the server process. A button whose tool is not one of these gets a 403 error card, so the panel cannot run anything else. Real MCP tools, per-button allow lists and approval for risky tools come with backlog item 5.
+
 ## Configuration and secrets
 
 Machine-specific values (port, LAN address, pairing code) live in `.env` at the repo root, which is git-ignored and loaded when the server starts (variables already set in the shell win). See `.env.example`. Never commit real values.
