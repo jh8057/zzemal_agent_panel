@@ -1,0 +1,111 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from './app.js';
+import { EventStore, type ActivityEvent } from './events.js';
+import { startFakeEvents } from './fakeEvents.js';
+import { parsePanelConfig } from './panel.js';
+
+const fixed = () => new Date('2026-12-15T00:00:00Z');
+
+describe('EventStore', () => {
+  it('adds, updates and lists events newest first', () => {
+    const store = new EventStore(':memory:', fixed);
+    const a = store.add({ agent: 'a', tool: 't1', input: 'x' });
+    store.add({ agent: 'b', tool: 't2', input: 'y' });
+    expect(a).toEqual({ id: 1, time: '2026-12-15T00:00:00.000Z', agent: 'a', tool: 't1', input: 'x', status: 'running' });
+    expect(store.update(a.id, { status: 'ok', result: 'done', durationMs: 42 })).toMatchObject({ status: 'ok', result: 'done', durationMs: 42 });
+    expect(store.list().map((e) => e.id)).toEqual([2, 1]);
+    expect(store.list(1)).toHaveLength(1);
+    expect(store.update(99, { status: 'ok' })).toBeUndefined();
+  });
+
+  it('notifies subscribers on add and update', () => {
+    const store = new EventStore(':memory:', fixed);
+    const seen: ActivityEvent[] = [];
+    const off = store.subscribe((e) => seen.push(e));
+    const e = store.add({ agent: 'a', tool: 't', input: 'x' });
+    store.update(e.id, { status: 'error', error: 'boom' });
+    off();
+    store.add({ agent: 'a', tool: 't', input: 'x' });
+    expect(seen.map((s) => s.status)).toEqual(['running', 'error']);
+  });
+
+  it('clips long text', () => {
+    const store = new EventStore(':memory:', fixed);
+    expect(store.add({ agent: 'a', tool: 't', input: 'x'.repeat(1000) }).input).toHaveLength(500);
+  });
+
+  it('persists to a file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'panel-'));
+    try {
+      const path = join(dir, 'sub', 'panel.sqlite');
+      const first = new EventStore(path, fixed);
+      first.add({ agent: 'a', tool: 't', input: 'x' });
+      first.close();
+      const second = new EventStore(path, fixed);
+      expect(second.list()).toHaveLength(1);
+      second.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('fake event generator', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('starts calls and finishes them with each outcome', () => {
+    vi.useFakeTimers();
+    const store = new EventStore(':memory:', fixed);
+    const rolls = [0, 0, 0.9, 0.2, 0, 0.1, 0.4, 0, 0.2];
+    let i = 0;
+    const stop = startFakeEvents(store, { intervalMs: 1000, random: () => rolls[i++ % rolls.length] });
+    vi.advanceTimersByTime(3500);
+    stop();
+    vi.advanceTimersByTime(5000);
+    expect(store.list().map((e) => e.status).sort()).toEqual(['error', 'ok', 'waiting_approval']);
+  });
+});
+
+describe('events API', () => {
+  const panel = parsePanelConfig({ buttons: [{ id: 'lamp', label: '무드등', tool: 'fake.mood_lamp' }] });
+
+  it('records button presses as activity events', async () => {
+    const events = new EventStore(':memory:', fixed);
+    const app = createApp({ panel, events, now: fixed });
+    await app.request('/api/actions/lamp', { method: 'POST' });
+    const body = await (await app.request('/api/events')).json();
+    expect(body.events).toHaveLength(1);
+    expect(body.events[0]).toMatchObject({ agent: 'panel', tool: 'fake.mood_lamp', input: '무드등', status: 'ok' });
+    expect(body.events[0].result).toContain('켰어요');
+  });
+
+  it('streams a snapshot and then live events over SSE', async () => {
+    const events = new EventStore(':memory:', fixed);
+    events.add({ agent: 'a', tool: 'old', input: 'x' });
+    const app = createApp({ events, now: fixed });
+    const controller = new AbortController();
+    const res = await app.request('/api/events/stream', { signal: controller.signal });
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    const readUntil = async (needle: string) => {
+      while (!text.includes(needle)) {
+        const { done, value } = await reader.read();
+        if (done) throw new Error(`stream ended before ${needle}`);
+        text += decoder.decode(value, { stream: true });
+      }
+    };
+    events.add({ agent: 'b', tool: 'new', input: 'y' });
+    await readUntil('"tool":"new"');
+    expect(text.indexOf('event: snapshot')).toBe(0);
+    expect(text).toMatch(/event: snapshot\ndata: .*"tool":"old"/);
+    expect(text).toMatch(/event: event\ndata: .*"tool":"new"/);
+    expect(text).toContain('id: 2');
+    await reader.cancel();
+    controller.abort();
+  });
+});

@@ -29,6 +29,12 @@ The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.jso
 
 In Phase 1 every tool is a fake (`fake.briefing`, `fake.build_status`, `fake.records_summary`, `fake.mood_lamp`, `fake.focus_timer`, `fake.stop_all`) with no effect outside the server process. A button whose tool is not one of these gets a 403 error card, so the panel cannot run anything else. Real MCP tools, per-button allow lists and approval for risky tools come with backlog item 5.
 
+## Activity
+
+The server stores agent tool calls in SQLite (`data/panel.sqlite`, git-ignored; override with `PANEL_DB`) using Node's built-in `node:sqlite`, so Node 22.13 or newer is needed (Node prints an "experimental" warning for it; that is expected). `GET /api/events` lists recent calls and `GET /api/events/stream` is a Server-Sent Events stream: one `snapshot` (newest first), then an `event` each time a call starts or changes. Panel button presses are recorded too, as agent `panel`.
+
+The Activity tab shows status cards (running, waiting for approval, failed) and a live timeline (time, agent, tool, input summary, result or error, duration). In Phase 1 a fake generator adds a call every few seconds; set `FAKE_EVENTS=0` to turn it off.
+
 ## Configuration and secrets
 
 Machine-specific values (port, LAN address, pairing code) live in `.env` at the repo root, which is git-ignored and loaded when the server starts (variables already set in the shell win). See `.env.example`. Never commit real values.

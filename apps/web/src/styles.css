@@ -109,3 +109,50 @@ body {
 .result-card.result-error { border-left-color: var(--bad); }
 .result-card h2 { margin: 0 0 8px; font-size: 22px; }
 .result-card ul { margin: 0; padding-left: 20px; font-size: 18px; line-height: 1.6; }
+
+.stream { font-size: 14px; color: var(--muted); }
+.stream::before { content: '●'; margin-right: 6px; }
+.stream-live::before { color: var(--ok); }
+.stream-reconnecting::before { color: var(--bad); }
+
+.status-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.status-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--surface);
+  border-top: 6px solid var(--muted);
+  font-size: 18px;
+}
+
+.status-card.status-running { border-top-color: var(--accent); }
+.status-card.status-waiting_approval { border-top-color: #d29922; }
+.status-card.status-error { border-top-color: var(--bad); }
+.status-count { font-size: 36px; font-weight: 700; }
+
+.timeline { list-style: none; margin: 0; padding: 0; }
+
+.event {
+  display: grid;
+  grid-template-columns: 90px 150px 180px 1fr 1fr 70px;
+  gap: 12px;
+  align-items: baseline;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--surface);
+  font-size: 16px;
+}
+
+.event time, .event-duration { color: var(--muted); font-variant-numeric: tabular-nums; }
+.event-tool { font-family: ui-monospace, Menlo, monospace; font-size: 14px; }
+.event-input, .event-outcome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event.status-error .event-outcome { color: var(--bad); }
+.event.status-waiting_approval .event-outcome { color: #d29922; }
+.event.status-running .event-outcome { color: var(--accent); }
