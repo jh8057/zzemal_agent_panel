@@ -22,7 +22,8 @@ export function App({ idleMs = IDLE_MS }: { idleMs?: number }) {
   const activity = useActivity();
   const current = TABS.find((t) => t.id === tab)!;
 
-  useIdle(idleMs, () => setTab('dashboard'));
+  // Any tab change, including an approval jump below, restarts the idle countdown.
+  useIdle(idleMs, () => setTab('dashboard'), tab);
 
   // A new approval request always wins: jump to it, whatever tab is open.
   useEffect(() => {

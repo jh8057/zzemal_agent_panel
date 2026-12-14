@@ -45,6 +45,18 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: '대시보드' })).toBeInTheDocument();
   });
 
+  it('returns to the dashboard again after an approval jump while nobody is touching it', () => {
+    vi.useFakeTimers();
+    render(<App idleMs={1000} />);
+    const source = FakeEventSource.last!;
+    source.emit('snapshot', []);
+    act(() => vi.advanceTimersByTime(1500)); // first idle period has already passed
+    source.emit('event', ev(7, { status: 'waiting_approval' }));
+    expect(screen.getByRole('heading', { name: '활동' })).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1100));
+    expect(screen.getByRole('heading', { name: '대시보드' })).toBeInTheDocument();
+  });
+
   it('jumps to a new approval request from any tab', () => {
     render(<App />);
     const source = FakeEventSource.last!;

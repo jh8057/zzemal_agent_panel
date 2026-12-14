@@ -2,8 +2,12 @@ import { useEffect, useRef } from 'react';
 
 const ACTIVITY = ['pointerdown', 'keydown', 'touchstart', 'wheel'] as const;
 
-/** Calls `onIdle` once after `ms` without a touch, click or key press. Any input restarts the wait. */
-export function useIdle(ms: number, onIdle: () => void) {
+/**
+ * Calls `onIdle` once after `ms` without a touch, click or key press. Any input restarts the wait,
+ * and so does a change of `resetKey` (for example the open tab, so a jump made by the app itself
+ * also gets a fresh countdown).
+ */
+export function useIdle(ms: number, onIdle: () => void, resetKey?: unknown) {
   const callback = useRef(onIdle);
   callback.current = onIdle;
 
@@ -18,5 +22,5 @@ export function useIdle(ms: number, onIdle: () => void) {
       clearTimeout(timer);
       for (const type of ACTIVITY) window.removeEventListener(type, reset);
     };
-  }, [ms]);
+  }, [ms, resetKey]);
 }
