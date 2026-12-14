@@ -4,7 +4,8 @@ Rules for Claude sessions working on this repository (usually unattended, overni
 
 ## How work is done
 
-- Take the **top unchecked item** in `BACKLOG.md`. One item per run, unless it is tiny.
+- Take the **top unchecked item** in `BACKLOG.md`. A nightly run may do **up to 3 items, one PR per item**, in backlog order. Stop early if an item is blocked or checks fail.
+- If the previous item's PR is not merged yet, branch the next item from that PR's branch (a stacked PR) and say in the PR description which PR it builds on.
 - Code changes go through a **pull request** from a branch named `feat/<short-name>` or `fix/<short-name>`. Do not merge your own PR; the owner reviews in the morning.
 - Docs-only changes (`BACKLOG.md`, `docs/`, `README.md`, this file) may be committed straight to `main`.
 - When an item's PR is opened, tick it in `BACKLOG.md` with the PR number, and add a line to `docs/WORKLOG.md` (date, item, PR, anything left open).
