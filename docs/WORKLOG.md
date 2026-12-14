@@ -3,4 +3,4 @@
 ## 2026-12-14
 
 - Repository set up: README, CLAUDE.md, BACKLOG.md, docs/PLAN.md.
-- Backlog 1 (skeleton): npm workspaces, Vite + React PWA with three tabs and health indicator, Hono server with `/api/health` and static serving, tests, CI.
+- Backlog 1 (skeleton, PR #1): npm workspaces, Vite + React PWA with three tabs and health indicator, Hono server with `/api/health` and static serving, tests, CI.
