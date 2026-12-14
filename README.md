@@ -1,0 +1,32 @@
+# zzemal_agent_panel
+
+An iPad "cockpit" for AI agents. A tablet on the desk shows what agents are doing, lets you approve risky tool calls, and runs MCP tools at the press of a button. When idle it becomes a wall dashboard.
+
+> Status: early. Built step by step from [BACKLOG.md](BACKLOG.md).
+
+## What it does (planned MVP)
+
+- **Panel tab**: a grid of buttons defined in one config file. Each button calls an MCP tool through the panel server.
+- **Activity tab**: a live timeline of agent tool calls (SSE), status cards, and approve / reject cards for risky actions (human in the loop).
+- **Dashboard tab**: clock, today's schedule, last night's build results. The iPad falls back to this tab when nobody touches it.
+
+## Architecture
+
+```
+iPad (PWA, Guided Access)  --buttons-->  Panel server (Mac mini)  --MCP tool calls-->  MCP servers
+                           <---SSE----   Node + Hono, SQLite      <--show_card / request_approval--  Claude agent
+```
+
+The panel server is both an MCP **client** (buttons call tools on registered MCP servers) and an MCP **server** (agents call `show_card` / `request_approval` to reach the iPad).
+
+## Stack
+
+Vite + React + TypeScript (PWA) · Node + Hono · official MCP TypeScript SDK · SSE · SQLite. Runs on a home Mac mini on the local network. No paid services.
+
+## Configuration and secrets
+
+Machine-specific values (LAN address, pairing code) live in `.env`, which is git-ignored. See `.env.example`. Never commit real values.
+
+## Development
+
+See [CLAUDE.md](CLAUDE.md) for conventions and [docs/PLAN.md](docs/PLAN.md) for the plan.
