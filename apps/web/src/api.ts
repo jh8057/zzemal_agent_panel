@@ -30,3 +30,18 @@ export type ActivityEvent = {
   error?: string;
   durationMs?: number;
 };
+
+export type Dashboard = {
+  schedule: { time: string; title: string }[];
+  builds: { name: string; status: 'ok' | 'error'; duration: string; finishedAt: string }[];
+  records: { count: number; topTag: string; last: string };
+};
+
+export async function fetchDashboard(): Promise<Dashboard> {
+  const res = await fetch('/api/dashboard');
+  const body = (await res.json().catch(() => null)) as Dashboard | null;
+  if (!res.ok || !Array.isArray(body?.schedule) || !Array.isArray(body?.builds) || !body?.records) {
+    throw new Error('대시보드 데이터를 못 불러왔어요');
+  }
+  return body;
+}

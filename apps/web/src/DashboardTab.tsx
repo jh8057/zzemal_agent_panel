@@ -1,0 +1,81 @@
+import { useEffect, useState } from 'react';
+import { fetchDashboard, type Dashboard } from './api';
+
+function useNow(intervalMs = 1000) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return now;
+}
+
+const clock = (d: Date) => d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+const date = (d: Date) => d.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+
+export function DashboardTab({ refreshMs = 5 * 60_000 }: { refreshMs?: number }) {
+  const now = useNow();
+  const [data, setData] = useState<Dashboard | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      fetchDashboard()
+        .then((d) => {
+          if (!alive) return;
+          setData(d);
+          setError(null);
+        })
+        .catch((err: Error) => alive && setError(err.message));
+    load();
+    const t = setInterval(load, refreshMs);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [refreshMs]);
+
+  return (
+    <div className="dashboard">
+      <section className="clock" aria-label="시계">
+        <time className="clock-time" dateTime={now.toISOString()}>{clock(now)}</time>
+        <span className="clock-date">{date(now)}</span>
+      </section>
+      {error && !data && <p className="placeholder error">{error}</p>}
+      {data && (
+        <div className="dash-grid">
+          <section className="dash-card" aria-label="오늘 일정">
+            <h2>오늘 일정</h2>
+            <ul>
+              {data.schedule.map((s) => (
+                <li key={`${s.time}-${s.title}`}>
+                  <span className="dash-time">{s.time}</span> {s.title}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="dash-card" aria-label="지난밤 빌드">
+            <h2>지난밤 빌드</h2>
+            <ul>
+              {data.builds.map((b) => (
+                <li key={b.name} className={`build build-${b.status}`}>
+                  <span className="build-mark" aria-hidden="true">{b.status === 'ok' ? '✓' : '✗'}</span> {b.name}
+                  <span className="dash-time"> {b.status === 'ok' ? '성공' : '실패'} · {b.duration}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="dash-card" aria-label="기록 요약">
+            <h2>기록 요약</h2>
+            <ul>
+              <li>이번 주 기록 {data.records.count}개</li>
+              <li>가장 많은 태그: {data.records.topTag}</li>
+              <li>마지막 기록: {data.records.last}</li>
+            </ul>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

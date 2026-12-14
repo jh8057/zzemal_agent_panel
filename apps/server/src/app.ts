@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { streamSSE } from 'hono/streaming';
 import { EventStore } from './events.js';
+import { fakeDashboard } from './dashboard.js';
 import { FAKE_TOOLS, newFakeState, type FakeTool, type ResultCard } from './fakeTools.js';
 import type { PanelConfig } from './panel.js';
 
@@ -36,6 +37,8 @@ export function createApp(options: AppOptions = {}) {
   app.get('/api/health', (c) =>
     c.json({ ok: true, version: VERSION, time: now().toISOString() }),
   );
+
+  app.get('/api/dashboard', (c) => c.json(fakeDashboard(now())));
 
   app.get('/api/panel', (c) => c.json(panel));
 

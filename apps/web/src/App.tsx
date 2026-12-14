@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DEFAULT_TAB, TABS, type TabId } from './tabs';
 import { useHealth, type ServerState } from './useHealth';
+import { useActivity } from './useActivity';
+import { useIdle } from './useIdle';
 import { PanelTab } from './PanelTab';
 import { ActivityTab } from './ActivityTab';
+import { DashboardTab } from './DashboardTab';
 
 const SERVER_LABEL: Record<ServerState, string> = {
   checking: '서버 확인 중',
@@ -10,10 +13,21 @@ const SERVER_LABEL: Record<ServerState, string> = {
   offline: '서버 연결 안 됨',
 };
 
-export function App() {
+/** Minutes without a touch before the panel falls back to the dashboard. */
+export const IDLE_MS = 3 * 60_000;
+
+export function App({ idleMs = IDLE_MS }: { idleMs?: number }) {
   const [tab, setTab] = useState<TabId>(DEFAULT_TAB);
   const server = useHealth();
+  const activity = useActivity();
   const current = TABS.find((t) => t.id === tab)!;
+
+  useIdle(idleMs, () => setTab('dashboard'));
+
+  // A new approval request always wins: jump to it, whatever tab is open.
+  useEffect(() => {
+    if (activity.newApproval !== null) setTab('activity');
+  }, [activity.newApproval]);
 
   return (
     <div className="app">
@@ -27,13 +41,9 @@ export function App() {
       <main className="content" aria-labelledby={`tab-${tab}`}>
         <h1>{current.label}</h1>
         <p className="hint">{current.hint}</p>
-        {tab === 'panel' ? (
-          <PanelTab />
-        ) : tab === 'activity' ? (
-          <ActivityTab />
-        ) : (
-          <p className="placeholder">곧 채워질 화면이에요.</p>
-        )}
+        {tab === 'panel' && <PanelTab />}
+        {tab === 'activity' && <ActivityTab events={activity.events} state={activity.state} focusId={activity.newApproval} />}
+        {tab === 'dashboard' && <DashboardTab />}
       </main>
 
       <nav className="tabbar" role="tablist" aria-label="화면">

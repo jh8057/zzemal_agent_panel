@@ -35,6 +35,10 @@ The server stores agent tool calls in SQLite (`data/panel.sqlite`, git-ignored; 
 
 The Activity tab shows status cards (running, waiting for approval, failed) and a live timeline (time, agent, tool, input summary, result or error, duration). In Phase 1 a fake generator adds a call every few seconds; set `FAKE_EVENTS=0` to turn it off.
 
+## Dashboard
+
+The Dashboard tab shows a large clock and date (the iPad's own time zone), today's schedule, last night's build results and a records summary, from `GET /api/dashboard` (fake data in Phase 1, refreshed every 5 minutes). After 3 minutes without a touch the panel returns to this tab. When a new approval request arrives over the live stream, the panel jumps to the Activity tab and highlights that request, whatever tab is open; requests already waiting when the iPad connects do not pull the screen away.
+
 ## Configuration and secrets
 
 Machine-specific values (port, LAN address, pairing code) live in `.env` at the repo root, which is git-ignored and loaded when the server starts (variables already set in the shell win). See `.env.example`. Never commit real values.

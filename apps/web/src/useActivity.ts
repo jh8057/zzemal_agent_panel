@@ -1,7 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ActivityEvent } from './api';
 
 export type StreamState = 'connecting' | 'live' | 'reconnecting';
+
+export type Activity = {
+  events: ActivityEvent[];
+  state: StreamState;
+  /** Id of the approval request that arrived most recently over the live stream (not from the snapshot). */
+  newApproval: number | null;
+};
 
 const MAX = 200;
 
@@ -13,22 +20,36 @@ export function mergeEvent(list: ActivityEvent[], e: ActivityEvent): ActivityEve
 }
 
 /** Live activity from the server's SSE stream. EventSource reconnects on its own. */
-export function useActivity(url = '/api/events/stream') {
+export function useActivity(url = '/api/events/stream'): Activity {
   const [events, setEvents] = useState<ActivityEvent[]>([]);
   const [state, setState] = useState<StreamState>('connecting');
+  const [newApproval, setNewApproval] = useState<number | null>(null);
+  const waiting = useRef(new Set<number>());
 
   useEffect(() => {
     const source = new EventSource(url);
     source.addEventListener('snapshot', (m) => {
-      setEvents((JSON.parse((m as MessageEvent).data) as ActivityEvent[]).slice(0, MAX));
+      const list = (JSON.parse((m as MessageEvent).data) as ActivityEvent[]).slice(0, MAX);
+      // Approvals already waiting when we (re)connect do not count as new arrivals.
+      waiting.current = new Set(list.filter((e) => e.status === 'waiting_approval').map((e) => e.id));
+      setEvents(list);
       setState('live');
     });
     source.addEventListener('event', (m) => {
-      setEvents((list) => mergeEvent(list, JSON.parse((m as MessageEvent).data) as ActivityEvent));
+      const e = JSON.parse((m as MessageEvent).data) as ActivityEvent;
+      if (e.status === 'waiting_approval') {
+        if (!waiting.current.has(e.id)) {
+          waiting.current.add(e.id);
+          setNewApproval(e.id);
+        }
+      } else {
+        waiting.current.delete(e.id);
+      }
+      setEvents((list) => mergeEvent(list, e));
     });
     source.onerror = () => setState('reconnecting');
     return () => source.close();
   }, [url]);
 
-  return { events, state };
+  return { events, state, newApproval };
 }

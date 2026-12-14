@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react';
 import type { ActivityEvent, EventStatus } from './api';
-import { useActivity, type StreamState } from './useActivity';
+import type { StreamState } from './useActivity';
 
 const STATUS_LABEL: Record<EventStatus, string> = {
   running: '실행 중',
@@ -21,13 +22,44 @@ const time = (iso: string) =>
 
 const duration = (ms?: number) => (ms === undefined ? '' : ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}초`);
 
-export function ActivityTab() {
-  const { events, state } = useActivity();
+type Props = {
+  events: ActivityEvent[];
+  state: StreamState;
+  /** Approval card to scroll to and highlight. */
+  focusId?: number | null;
+};
+
+export function ActivityTab({ events, state, focusId = null }: Props) {
   const count = (s: EventStatus) => events.filter((e) => e.status === s).length;
+  const approvals = events.filter((e) => e.status === 'waiting_approval');
+  const focused = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    focused.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  }, [focusId]);
 
   return (
     <div className="activity">
       <p className={`stream stream-${state}`}>{STREAM_LABEL[state]}</p>
+      {approvals.length > 0 && (
+        <div className="approvals">
+          {approvals.map((e) => (
+            <article
+              key={e.id}
+              ref={e.id === focusId ? focused : undefined}
+              className={e.id === focusId ? 'approval-card focused' : 'approval-card'}
+              aria-label={`승인 요청 ${e.tool}`}
+            >
+              <h2>승인 요청</h2>
+              <p>
+                <strong>{e.agent}</strong> 이(가) <code>{e.tool}</code> 를 실행하려고 해요.
+              </p>
+              <p className="approval-input">{e.input}</p>
+              <p className="hint">허용 / 거부 버튼은 6번 항목에서 붙어요.</p>
+            </article>
+          ))}
+        </div>
+      )}
       <div className="status-cards">
         {CARDS.map((s) => (
           <div key={s} className={`status-card status-${s}`} aria-label={STATUS_LABEL[s]}>

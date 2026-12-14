@@ -1,15 +1,18 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { apiFetch, ev, FakeEventSource } from './test-utils';
 
 describe('App', () => {
   beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
-      new Response(JSON.stringify(url === '/api/panel' ? { buttons: [] } : { ok: true }), { status: 200 }),
-    ));
+    vi.stubGlobal('fetch', vi.fn(apiFetch));
+    vi.stubGlobal('EventSource', FakeEventSource);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it('starts on the dashboard tab and switches tabs', async () => {
     render(<App />);
@@ -28,5 +31,28 @@ describe('App', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('down'); }));
     render(<App />);
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('서버 연결 안 됨'));
+  });
+
+  it('returns to the dashboard after the idle time, and a touch restarts the wait', () => {
+    vi.useFakeTimers();
+    render(<App idleMs={1000} />);
+    fireEvent.click(screen.getByRole('tab', { name: '활동' }));
+    act(() => vi.advanceTimersByTime(800));
+    fireEvent.pointerDown(window);
+    act(() => vi.advanceTimersByTime(800));
+    expect(screen.getByRole('heading', { name: '활동' })).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.getByRole('heading', { name: '대시보드' })).toBeInTheDocument();
+  });
+
+  it('jumps to a new approval request from any tab', () => {
+    render(<App />);
+    const source = FakeEventSource.last!;
+    source.emit('snapshot', [ev(1, { status: 'waiting_approval' })]);
+    // Approvals already waiting at connect time do not pull the screen away.
+    expect(screen.getByRole('heading', { name: '대시보드' })).toBeInTheDocument();
+    source.emit('event', ev(2, { tool: 'lamp.set_color', status: 'waiting_approval' }));
+    expect(screen.getByRole('heading', { name: '활동' })).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: '승인 요청 lamp.set_color' })).toHaveClass('focused');
   });
 });
