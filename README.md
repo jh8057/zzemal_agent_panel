@@ -31,9 +31,9 @@ In Phase 1 every tool is a fake (`fake.briefing`, `fake.build_status`, `fake.rec
 
 ## Activity
 
-The server stores agent tool calls in SQLite (`data/panel.sqlite`, git-ignored; override with `PANEL_DB`) using Node's built-in `node:sqlite`, so Node 22.13 or newer is needed (Node prints an "experimental" warning for it; that is expected). `GET /api/events` lists recent calls and `GET /api/events/stream` is a Server-Sent Events stream: one `snapshot` (newest first), then an `event` each time a call starts or changes. Panel button presses are recorded too, as agent `panel`.
+The server stores agent tool calls in SQLite (`data/panel.sqlite`, git-ignored; override with `PANEL_DB`) using Node's built-in `node:sqlite`, so Node 22.13 or newer is needed (Node prints an "experimental" warning for it; that is expected). `GET /api/events` lists recent calls and `GET /api/events/stream` is a Server-Sent Events stream: one `snapshot` (the 50 newest calls plus every call still running or waiting for approval, newest first), then an `event` each time a call starts or changes. Panel button presses are recorded too, as agent `panel`.
 
-The Activity tab shows status cards (running, waiting for approval, failed) and a live timeline (time, agent, tool, input summary, result or error, duration). In Phase 1 a fake generator adds a call every few seconds; set `FAKE_EVENTS=0` to turn it off.
+The Activity tab shows status cards (running, waiting for approval, failed) and a live timeline (time, agent, tool, input summary, result or error, duration). In Phase 1 a fake generator adds a call every few seconds; fake approval requests are rejected after a minute so they do not pile up. Set `FAKE_EVENTS=0` to turn it off.
 
 ## Configuration and secrets
 

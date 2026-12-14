@@ -21,6 +21,16 @@ describe('EventStore', () => {
     expect(store.update(99, { status: 'ok' })).toBeUndefined();
   });
 
+  it('keeps open calls in the snapshot even when they are older than the limit', () => {
+    const store = new EventStore(':memory:', fixed);
+    const waiting = store.add({ agent: 'a', tool: 'approve-me', input: 'x', status: 'waiting_approval' });
+    for (let i = 0; i < 5; i++) store.add({ agent: 'a', tool: 't', input: 'x', status: 'ok' });
+    expect(store.list(3).map((e) => e.id)).not.toContain(waiting.id);
+    const snap = store.snapshot(3);
+    expect(snap.map((e) => e.id)).toEqual([6, 5, 4, waiting.id]);
+    expect(store.listOpen().map((e) => e.id)).toEqual([waiting.id]);
+  });
+
   it('notifies subscribers on add and update', () => {
     const store = new EventStore(':memory:', fixed);
     const seen: ActivityEvent[] = [];
@@ -66,6 +76,23 @@ describe('fake event generator', () => {
     stop();
     vi.advanceTimersByTime(5000);
     expect(store.list().map((e) => e.status).sort()).toEqual(['error', 'ok', 'waiting_approval']);
+  });
+
+  it('times out fake approval requests', () => {
+    vi.useFakeTimers();
+    const store = new EventStore(':memory:', fixed);
+    const rolls = [0, 0, 0.2];
+    let i = 0;
+    const stop = startFakeEvents(store, { intervalMs: 1000, approvalTimeoutMs: 5000, random: () => rolls[i++ % rolls.length] });
+    vi.advanceTimersByTime(1500);
+    stop();
+    expect(store.get(1)?.status).toBe('waiting_approval');
+    const store2 = new EventStore(':memory:', fixed);
+    i = 0;
+    const stop2 = startFakeEvents(store2, { intervalMs: 1000, approvalTimeoutMs: 5000, random: () => rolls[i++ % rolls.length] });
+    vi.advanceTimersByTime(1000 + 300 + 5000);
+    stop2();
+    expect(store2.get(1)).toMatchObject({ status: 'error', error: '가짜 승인 요청: 시간 초과로 거부' });
   });
 });
 
