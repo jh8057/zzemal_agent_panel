@@ -1,4 +1,5 @@
-export type PanelButton = { id: string; label: string; tool: string; icon?: string };
+export type PanelButton = { id: string; label: string; tool: string; icon?: string; risky?: boolean };
+export type NeedsConfirm = { needsConfirm: true; buttonId: string; message: string };
 export type ResultCard = { title: string; status: 'ok' | 'error'; lines: string[] };
 export type ActionResult = { buttonId: string; tool: string; card: ResultCard; durationMs: number };
 
@@ -10,10 +11,18 @@ export async function fetchPanel(): Promise<PanelButton[]> {
   return body.buttons as PanelButton[];
 }
 
-/** Runs a button. Error responses that carry a card are returned as results, not thrown. */
-export async function runAction(id: string): Promise<ActionResult> {
-  const res = await fetch(`/api/actions/${encodeURIComponent(id)}`, { method: 'POST' });
-  const body = (await res.json().catch(() => null)) as Partial<ActionResult> | null;
+/**
+ * Runs a button. Error responses that carry a card are returned as results, not thrown.
+ * A risky tool answers with `needsConfirm` until it is called again with `confirm`.
+ */
+export async function runAction(id: string, confirm = false): Promise<ActionResult | NeedsConfirm> {
+  const res = await fetch(`/api/actions/${encodeURIComponent(id)}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(confirm ? { confirm: true } : {}),
+  });
+  const body = (await res.json().catch(() => null)) as (Partial<ActionResult> & Partial<NeedsConfirm>) | null;
+  if (body?.needsConfirm) return body as NeedsConfirm;
   if (body?.card) return body as ActionResult;
   throw new Error(`실행에 실패했어요 (${res.status})`);
 }

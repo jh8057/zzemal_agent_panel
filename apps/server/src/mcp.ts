@@ -1,0 +1,100 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import { createFakeMcpServer } from './fakeMcp.js';
+import type { ServerConfig } from './panel.js';
+
+export type ToolResult = { isError: boolean; lines: string[] };
+
+export type HubOptions = {
+  now?: () => Date;
+  /** Per-call timeout. */
+  timeoutMs?: number;
+  /** Environment to read `env` names from. */
+  env?: NodeJS.ProcessEnv;
+  /** Extra built-in servers, for tests. */
+  builtins?: Record<string, () => McpServer>;
+};
+
+type Connection = { client: Client; destructive: Set<string> };
+
+/** Text content of an MCP tool result as display lines. Non-text content is summarised. */
+export function resultLines(content: unknown): string[] {
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((c: { type?: string; text?: string }) =>
+    c?.type === 'text' && typeof c.text === 'string' ? c.text.split('\n') : [`(${c?.type ?? '알 수 없는'} 내용)`],
+  );
+}
+
+/** Connects lazily to the MCP servers in config and calls their tools. */
+export class McpHub {
+  private connections = new Map<string, Promise<Connection>>();
+  private builtins: Record<string, () => McpServer>;
+  private timeoutMs: number;
+  private env: NodeJS.ProcessEnv;
+
+  constructor(private servers: Record<string, ServerConfig>, options: HubOptions = {}) {
+    const now = options.now ?? (() => new Date());
+    this.builtins = { fake: () => createFakeMcpServer(now), ...options.builtins };
+    this.timeoutMs = options.timeoutMs ?? 15_000;
+    this.env = options.env ?? process.env;
+  }
+
+  /** True when the tool declares `destructiveHint` (checked after connecting). */
+  async isDestructive(server: string, tool: string): Promise<boolean> {
+    return (await this.connect(server)).destructive.has(tool);
+  }
+
+  async call(server: string, tool: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
+    const config = this.servers[server];
+    // Second line of defence: config parsing already rejects buttons outside the allow list.
+    if (!config || !config.allow.includes(tool)) throw new Error(`허용되지 않은 툴이에요: ${server}/${tool}`);
+    const { client } = await this.connect(server);
+    const result = await client.callTool({ name: tool, arguments: args }, undefined, { timeout: this.timeoutMs });
+    return { isError: result.isError === true, lines: resultLines(result.content) };
+  }
+
+  async close() {
+    const all = [...this.connections.values()];
+    this.connections.clear();
+    await Promise.allSettled(all.map(async (c) => (await c).client.close()));
+  }
+
+  private connect(server: string): Promise<Connection> {
+    let conn = this.connections.get(server);
+    if (!conn) {
+      conn = this.open(server);
+      // A failed connection is retried on the next press instead of being cached.
+      conn.catch(() => this.connections.delete(server));
+      this.connections.set(server, conn);
+    }
+    return conn;
+  }
+
+  private async open(server: string): Promise<Connection> {
+    const config = this.servers[server];
+    if (!config) throw new Error(`설정에 없는 MCP 서버예요: ${server}`);
+    let transport: Transport;
+    if ('builtin' in config) {
+      const make = this.builtins[config.builtin];
+      if (!make) throw new Error(`알 수 없는 내장 서버예요: ${config.builtin}`);
+      const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+      await make().connect(serverSide);
+      transport = clientSide;
+    } else {
+      const env: Record<string, string> = {};
+      for (const key of ['PATH', 'HOME', ...(config.env ?? [])]) {
+        const value = this.env[key];
+        if (value !== undefined) env[key] = value;
+      }
+      transport = new StdioClientTransport({ command: config.command, args: config.args ?? [], env, stderr: 'inherit' });
+    }
+    const client = new Client({ name: 'zzemal-agent-panel', version: '0.1.0' });
+    await client.connect(transport, { timeout: this.timeoutMs });
+    const { tools } = await client.listTools(undefined, { timeout: this.timeoutMs });
+    const destructive = new Set(tools.filter((t) => t.annotations?.destructiveHint === true).map((t) => t.name));
+    return { client, destructive };
+  }
+}

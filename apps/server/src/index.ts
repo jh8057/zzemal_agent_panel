@@ -5,6 +5,7 @@ import { relative } from 'node:path';
 import { createApp } from './app.js';
 import { loadRootEnv } from './env.js';
 import { loadPanelConfig } from './panel.js';
+import { McpHub } from './mcp.js';
 import { EventStore } from './events.js';
 import { startFakeEvents } from './fakeEvents.js';
 
@@ -24,7 +25,17 @@ const events = new EventStore(dbPath);
 // Phase 1: fake agent activity unless FAKE_EVENTS=0.
 if (process.env.FAKE_EVENTS !== '0') startFakeEvents(events);
 
-const app = createApp({ webRoot, panel, events });
+// MCP servers for the buttons (connected on first use).
+const mcp = new McpHub(panel.servers);
+
+const app = createApp({ webRoot, panel, events, mcp });
+
+// Close MCP connections (and stop stdio server processes) on shutdown.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    void mcp.close().finally(() => process.exit(0));
+  });
+}
 
 serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, (info) => {
   console.log(`Panel server on http://localhost:${info.port}${webRoot ? '' : ' (API only: build apps/web to serve the UI)'}`);

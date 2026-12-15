@@ -3,8 +3,11 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { streamSSE } from 'hono/streaming';
 import { EventStore } from './events.js';
 import { fakeDashboard } from './dashboard.js';
-import { FAKE_TOOLS, newFakeState, type FakeTool, type ResultCard } from './fakeTools.js';
-import type { PanelConfig } from './panel.js';
+import { McpHub } from './mcp.js';
+import { isRiskyInConfig, splitTool, type PanelConfig } from './panel.js';
+
+/** Result card shown on the iPad after a button runs. */
+export type ResultCard = { title: string; status: 'ok' | 'error'; lines: string[] };
 
 export type AppOptions = {
   /** Directory of the built web app. When set, the server also serves the iPad UI. */
@@ -13,8 +16,8 @@ export type AppOptions = {
   now?: () => Date;
   /** Panel buttons (from panel.config.json). */
   panel?: PanelConfig;
-  /** Tools buttons may run. Defaults to the Phase 1 fake tools. */
-  tools?: Record<string, FakeTool>;
+  /** MCP connections for button tools. Defaults to a hub over `panel.servers`. */
+  mcp?: McpHub;
   /** Activity events. Defaults to an in-memory store. */
   events?: EventStore;
   /** SSE keep-alive interval. */
@@ -27,9 +30,8 @@ export const VERSION = '0.1.0';
 
 export function createApp(options: AppOptions = {}) {
   const now = options.now ?? (() => new Date());
-  const panel = options.panel ?? { buttons: [] };
-  const tools = options.tools ?? FAKE_TOOLS;
-  const state = newFakeState();
+  const panel = options.panel ?? { servers: {}, buttons: [] };
+  const mcp = options.mcp ?? new McpHub(panel.servers, { now });
   const events = options.events ?? new EventStore(':memory:', now);
   const pingMs = options.pingMs ?? 25_000;
   const app = new Hono();
@@ -40,26 +42,52 @@ export function createApp(options: AppOptions = {}) {
 
   app.get('/api/dashboard', (c) => c.json(fakeDashboard(now())));
 
-  app.get('/api/panel', (c) => c.json(panel));
+  // Buttons for the iPad, without server details. `risky` buttons ask for confirmation first.
+  app.get('/api/panel', (c) =>
+    c.json({
+      buttons: panel.buttons.map(({ id, label, icon, tool }) => ({
+        id,
+        label,
+        ...(icon !== undefined ? { icon } : {}),
+        tool,
+        risky: isRiskyInConfig(panel, tool),
+      })),
+    }),
+  );
 
-  app.post('/api/actions/:id', (c) => {
+  app.post('/api/actions/:id', async (c) => {
     const button = panel.buttons.find((b) => b.id === c.req.param('id'));
     if (!button) return c.json({ error: 'unknown_button' }, 404);
-    const tool = Object.hasOwn(tools, button.tool) ? tools[button.tool] : undefined;
+    const body = (await c.req.json().catch(() => ({}))) as { confirm?: unknown };
+    const { server, name } = splitTool(button.tool);
+    const fail = (lines: string[]): ResultCard => ({ title: button.label, status: 'error', lines });
+
+    // Risky tools (marked in config, or declaring destructiveHint) run only after the iPad confirms.
+    if (body.confirm !== true) {
+      let risky = isRiskyInConfig(panel, button.tool);
+      if (!risky) {
+        try {
+          risky = await mcp.isDestructive(server, name);
+        } catch {
+          // Could not reach the server: the call below reports the error.
+        }
+      }
+      if (risky) {
+        return c.json({ needsConfirm: true, buttonId: button.id, message: `${button.label}: 정말 실행할까요?` }, 409);
+      }
+    }
+
     const started = Date.now();
     const logged = events.add({ agent: 'panel', tool: button.tool, input: button.label });
     let card: ResultCard;
-    let status: 200 | 403 | 500 = 200;
-    if (!tool) {
-      status = 403;
-      card = { title: button.label, status: 'error', lines: [`허용되지 않은 툴이에요: ${button.tool}`] };
-    } else {
-      try {
-        card = tool({ now: now(), state });
-      } catch (err) {
-        status = 500;
-        card = { title: button.label, status: 'error', lines: [err instanceof Error ? err.message : String(err)] };
-      }
+    let status: 200 | 502 = 200;
+    try {
+      const result = await mcp.call(server, name, button.args);
+      card = { title: button.label, status: result.isError ? 'error' : 'ok', lines: result.lines };
+      if (result.isError) status = 502;
+    } catch (err) {
+      status = 502;
+      card = fail([err instanceof Error ? err.message : String(err)]);
     }
     const result: ActionResult = { buttonId: button.id, tool: button.tool, card, durationMs: Date.now() - started };
     events.update(

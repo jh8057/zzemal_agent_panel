@@ -187,3 +187,16 @@ body {
 @media (orientation: portrait) {
   .dash-grid { grid-template-columns: 1fr; }
 }
+
+.confirm-card { border-left-color: #d29922; }
+.confirm-actions { display: flex; gap: 12px; margin-top: 12px; }
+.confirm-actions button {
+  min-width: 120px;
+  min-height: 52px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.confirm-yes { background: var(--bad); color: #fff; }
+.confirm-no { background: var(--bg); color: var(--text); }

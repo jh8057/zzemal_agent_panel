@@ -6,8 +6,9 @@ import { PanelTab } from './PanelTab';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 const buttons = [
-  { id: 'briefing', label: '오늘 브리핑', tool: 'fake.briefing', icon: '☀️' },
-  { id: 'stop-all', label: '모두 멈춤', tool: 'fake.stop_all' },
+  { id: 'briefing', label: '오늘 브리핑', tool: 'fake/briefing', icon: '☀️' },
+  { id: 'stop-all', label: '모두 멈춤', tool: 'fake/stop_all' },
+  { id: 'danger', label: '위험', tool: 'fake/danger', risky: true },
 ];
 
 describe('PanelTab', () => {
@@ -18,7 +19,7 @@ describe('PanelTab', () => {
       if (url === '/api/panel') return json({ buttons });
       expect(url).toBe('/api/actions/briefing');
       expect(init?.method).toBe('POST');
-      return json({ buttonId: 'briefing', tool: 'fake.briefing', durationMs: 1, card: { title: '오늘 브리핑', status: 'ok', lines: ['일정 3개'] } });
+      return json({ buttonId: 'briefing', tool: 'fake/briefing', durationMs: 1, card: { title: '오늘 브리핑', status: 'ok', lines: ['일정 3개'] } });
     });
     vi.stubGlobal('fetch', fetchMock);
     render(<PanelTab />);
@@ -51,6 +52,42 @@ describe('PanelTab', () => {
     render(<PanelTab />);
     await userEvent.click(await screen.findByRole('button', { name: '모두 멈춤' }));
     expect(await screen.findByRole('region', { name: '실행 결과' })).toHaveTextContent('network down');
+  });
+
+  it('asks before running a risky button, and runs it only after 실행', async () => {
+    const calls: { url: string; body: unknown }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/panel') return json({ buttons });
+      calls.push({ url, body: JSON.parse(String(init?.body)) });
+      return json({ buttonId: 'danger', tool: 'fake/danger', durationMs: 0, card: { title: '위험', status: 'ok', lines: ['했어요'] } });
+    }));
+    render(<PanelTab />);
+    await userEvent.click(await screen.findByRole('button', { name: '위험' }));
+    expect(screen.getByRole('region', { name: '실행 확인' })).toHaveTextContent('위험: 정말 실행할까요?');
+    expect(screen.getByRole('button', { name: /오늘 브리핑/ })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '취소' }));
+    expect(screen.queryByRole('region', { name: '실행 확인' })).not.toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole('button', { name: '위험' }));
+    await userEvent.click(screen.getByRole('button', { name: '실행' }));
+    expect(await screen.findByRole('region', { name: '실행 결과' })).toHaveTextContent('했어요');
+    expect(calls).toEqual([{ url: '/api/actions/danger', body: { confirm: true } }]);
+  });
+
+  it('shows the confirm step when the server asks for it', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/panel') return json({ buttons });
+      const confirmed = JSON.parse(String(init?.body)).confirm === true;
+      return confirmed
+        ? json({ buttonId: 'stop-all', tool: 'fake/stop_all', durationMs: 0, card: { title: '모두 멈춤', status: 'ok', lines: ['멈췄어요'] } })
+        : json({ needsConfirm: true, buttonId: 'stop-all', message: '모두 멈춤: 정말 실행할까요?' }, 409);
+    }));
+    render(<PanelTab />);
+    await userEvent.click(await screen.findByRole('button', { name: '모두 멈춤' }));
+    expect(await screen.findByRole('region', { name: '실행 확인' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '실행' }));
+    expect(await screen.findByRole('region', { name: '실행 결과' })).toHaveTextContent('멈췄어요');
   });
 
   it('says so when the config has the wrong shape', async () => {

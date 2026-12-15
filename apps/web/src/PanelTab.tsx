@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { fetchPanel, runAction, type PanelButton, type ResultCard } from './api';
 
+type Confirm = { button: PanelButton; message: string };
+
 type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; buttons: PanelButton[] };
 
 export function PanelTab() {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [busy, setBusy] = useState<string | null>(null);
   const [card, setCard] = useState<ResultCard | null>(null);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -18,14 +21,31 @@ export function PanelTab() {
     };
   }, []);
 
-  const press = async (b: PanelButton) => {
+  const run = async (b: PanelButton, confirmed: boolean) => {
     setBusy(b.id);
+    setConfirm(null);
     try {
-      setCard((await runAction(b.id)).card);
+      const result = await runAction(b.id, confirmed);
+      if ('needsConfirm' in result) {
+        setCard(null);
+        setConfirm({ button: b, message: result.message });
+      } else {
+        setCard(result.card);
+      }
     } catch (err) {
       setCard({ title: b.label, status: 'error', lines: [err instanceof Error ? err.message : String(err)] });
     } finally {
       setBusy(null);
+    }
+  };
+
+  // Risky buttons ask first. The server enforces this too, and may ask for tools the iPad did not know were risky.
+  const press = (b: PanelButton) => {
+    if (b.risky) {
+      setCard(null);
+      setConfirm({ button: b, message: `${b.label}: 정말 실행할까요?` });
+    } else {
+      void run(b, false);
     }
   };
 
@@ -36,12 +56,25 @@ export function PanelTab() {
     <div className="panel">
       <div className="button-grid">
         {load.buttons.map((b) => (
-          <button key={b.id} className="panel-button" disabled={busy !== null} aria-busy={busy === b.id} onClick={() => press(b)}>
+          <button key={b.id} className="panel-button" disabled={busy !== null || confirm !== null} aria-busy={busy === b.id} onClick={() => press(b)}>
             {b.icon && <span className="panel-icon" aria-hidden="true">{b.icon}</span>}
             <span>{b.label}</span>
           </button>
         ))}
       </div>
+      {confirm && (
+        <section className="result-card confirm-card" aria-label="실행 확인">
+          <h2>{confirm.message}</h2>
+          <div className="confirm-actions">
+            <button className="confirm-yes" onClick={() => run(confirm.button, true)}>
+              실행
+            </button>
+            <button className="confirm-no" onClick={() => setConfirm(null)}>
+              취소
+            </button>
+          </div>
+        </section>
+      )}
       {card && (
         <section className={`result-card result-${card.status}`} aria-label="실행 결과" aria-live="polite">
           <h2>{card.title}</h2>
