@@ -3,7 +3,11 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { streamSSE } from 'hono/streaming';
 import { EventStore } from './events.js';
 import { fakeDashboard } from './dashboard.js';
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { McpHub } from './mcp.js';
+import { Approvals } from './approvals.js';
+import { CardBus } from './cards.js';
+import { createPanelMcpServer } from './panelMcp.js';
 import { isRiskyInConfig, splitTool, type PanelConfig } from './panel.js';
 
 /** Result card shown on the iPad after a button runs. */
@@ -22,6 +26,8 @@ export type AppOptions = {
   events?: EventStore;
   /** SSE keep-alive interval. */
   pingMs?: number;
+  /** When set, `/mcp` requires `Authorization: Bearer <token>`. */
+  mcpToken?: string;
 };
 
 export type ActionResult = { buttonId: string; tool: string; card: ResultCard; durationMs: number };
@@ -34,6 +40,8 @@ export function createApp(options: AppOptions = {}) {
   const mcp = options.mcp ?? new McpHub(panel.servers, { now });
   const events = options.events ?? new EventStore(':memory:', now);
   const pingMs = options.pingMs ?? 25_000;
+  const approvals = new Approvals(events, now);
+  const cards = new CardBus(now);
   const app = new Hono();
 
   app.get('/api/health', (c) =>
@@ -99,6 +107,30 @@ export function createApp(options: AppOptions = {}) {
     return c.json(result, status);
   });
 
+  // Allow / reject from the iPad for anything waiting for approval.
+  app.post('/api/approvals/:id', async (c) => {
+    const id = Number(c.req.param('id'));
+    const { decision } = (await c.req.json().catch(() => ({}))) as { decision?: unknown };
+    if (decision !== 'allow' && decision !== 'reject') return c.json({ error: 'bad_decision' }, 400);
+    const event = Number.isInteger(id) ? approvals.decide(id, decision) : undefined;
+    if (!event) return c.json({ error: 'not_waiting' }, 404);
+    return c.json({ event });
+  });
+
+  // The panel's own MCP server (Streamable HTTP, stateless): agents call show_card and request_approval here.
+  app.all('/mcp', async (c) => {
+    if (options.mcpToken && c.req.header('authorization') !== `Bearer ${options.mcpToken}`) {
+      return c.json({ error: 'unauthorized' }, 401);
+    }
+    const server = createPanelMcpServer({ events, approvals, cards });
+    const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    await server.connect(transport);
+    const res = await transport.handleRequest(c.req.raw);
+    // Stateless: drop this server once the response (which may stream while waiting for approval) is done.
+    c.req.raw.signal.addEventListener('abort', () => void server.close(), { once: true });
+    return res;
+  });
+
   app.get('/api/events', (c) => c.json({ events: events.list(Number(c.req.query('limit') ?? 50)) }));
 
   // Live activity: one `snapshot` (50 newest plus every open call, newest first), then an `event` each time a row is added or changes.
@@ -110,6 +142,7 @@ export function createApp(options: AppOptions = {}) {
       // writes are queued in order, so live events always follow the snapshot.
       const snapshot = events.snapshot(50);
       const unsubscribe = events.subscribe((e) => void send('event', e, String(e.id)));
+      const unsubscribeCards = cards.subscribe((card) => void send('card', card));
       void send('snapshot', snapshot);
       const ping = setInterval(() => void send('ping', {}), pingMs);
       await new Promise<void>((resolve) => {
@@ -118,6 +151,7 @@ export function createApp(options: AppOptions = {}) {
       });
       clearInterval(ping);
       unsubscribe();
+      unsubscribeCards();
     }),
   );
 

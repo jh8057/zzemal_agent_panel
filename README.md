@@ -47,6 +47,21 @@ The server stores agent tool calls in SQLite (`data/panel.sqlite`, git-ignored; 
 
 The Activity tab shows status cards (running, waiting for approval, failed) and a live timeline (time, agent, tool, input summary, result or error, duration). In Phase 1 a fake generator adds a call every few seconds; fake approval requests are rejected after a minute so they do not pile up. Set `FAKE_EVENTS=0` to turn it off.
 
+## Panel MCP server (for agents)
+
+The panel is also an MCP server, at `http://<panel>:8787/mcp` (Streamable HTTP). Agents use two tools:
+
+- `show_card` (`title`, `lines`, `level`: info / ok / warn / error, `agent`): shows a card on top of whatever tab is open. Tap it to close; it also closes after a minute. It is logged in the Activity tab.
+- `request_approval` (`title`, optional `detail`, `agent`, `timeout_seconds`, default 300): shows an approval card, jumps the iPad to it, and waits. The result is `{ decision: "allow" | "reject", reason: "ipad" | "timeout" | "cancelled" }`. Only an explicit **허용** on the iPad allows; a timeout or a dropped connection counts as reject. While waiting the server sends progress notifications every 10 seconds, so clients that reset their timeout on progress keep waiting.
+
+Set `PANEL_MCP_TOKEN` in `.env`; agents then send `Authorization: Bearer <token>`. Without it the server warns at start and accepts any caller on the network. For example, in Claude Code:
+
+```bash
+claude mcp add --transport http panel http://<panel>:8787/mcp --header "Authorization: Bearer <token>"
+```
+
+Approval cards on the Activity tab have **허용** / **거부** buttons (`POST /api/approvals/:id` with `{ "decision": "allow" | "reject" }`), for agent requests and for the fake ones alike.
+
 ## Dashboard
 
 The Dashboard tab shows a large clock and date (the iPad's own time zone), today's schedule, last night's build results and a records summary, from `GET /api/dashboard` (fake data in Phase 1, refreshed every 5 minutes). After 3 minutes without a touch the panel returns to this tab. When a new approval request arrives over the live stream, the panel jumps to the Activity tab and highlights that request, whatever tab is open; requests already waiting when the iPad connects do not pull the screen away.

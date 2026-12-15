@@ -57,6 +57,20 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: '대시보드' })).toBeInTheDocument();
   });
 
+  it('shows agent cards on top of any tab, closes them on tap and after a while', () => {
+    vi.useFakeTimers();
+    render(<App />);
+    const source = FakeEventSource.last!;
+    const card = (id: number, title: string) => ({ id, time: '2026-12-15T00:00:00Z', agent: 'builder', title, lines: ['24개 통과'], level: 'ok' });
+    source.emit('card', card(1, '빌드 끝'));
+    source.emit('card', card(2, '점심'));
+    expect(screen.getByRole('button', { name: '카드 빌드 끝' })).toHaveTextContent('24개 통과');
+    fireEvent.click(screen.getByRole('button', { name: '카드 점심' }));
+    expect(screen.queryByRole('button', { name: '카드 점심' })).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(61_000));
+    expect(screen.queryByRole('button', { name: '카드 빌드 끝' })).not.toBeInTheDocument();
+  });
+
   it('jumps to a new approval request from any tab', () => {
     render(<App />);
     const source = FakeEventSource.last!;

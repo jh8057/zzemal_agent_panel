@@ -28,7 +28,11 @@ if (process.env.FAKE_EVENTS !== '0') startFakeEvents(events);
 // MCP servers for the buttons (connected on first use).
 const mcp = new McpHub(panel.servers);
 
-const app = createApp({ webRoot, panel, events, mcp });
+// Agents reach the panel's MCP server at /mcp; PANEL_MCP_TOKEN (in .env) protects it.
+const mcpToken = process.env.PANEL_MCP_TOKEN || undefined;
+if (!mcpToken) console.warn('PANEL_MCP_TOKEN is not set: /mcp accepts any caller on the network.');
+
+const app = createApp({ webRoot, panel, events, mcp, mcpToken });
 
 // Close MCP connections (and stop stdio server processes) on shutdown.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
