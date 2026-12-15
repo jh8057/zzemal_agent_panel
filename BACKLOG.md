@@ -10,11 +10,14 @@ Top unchecked item first. Up to 3 items per night, each as its own PR. Phase 1 u
 - [x] 4. (PR #4) Dashboard tab: clock and date, today's schedule, last night's build results, a records summary slot (all fake data). Return to this tab after a few idle minutes; jump to an approval card when one arrives.
 - [ ] 5. MCP client: connect buttons to tools on MCP servers listed in config, with an allow list per button and a confirm step for risky tools.
 - [ ] 6. Panel MCP server: expose `show_card` and `request_approval` tools so an agent can show a card on the iPad and wait for allow / reject.
-- [ ] 7. Demo mode and docs: one-command demo with fake data, English README with screenshots or GIF, design notes on permissions and security.
+- [ ] 7. Mac quick actions (extra, no AI in the loop): a small `mac-actions` MCP server with fixed tools `open_url`, `open_app` and `run_shortcut` (macOS Shortcuts by name). Only URLs, apps and shortcuts named in config may run; never arbitrary shell or scripts. Panel buttons use it through the item 5 allow list. Phase 1: a fake executor that records what would run; real macOS calls come in Phase 2.
+- [ ] 8. Trackpad and keyboard (extra): a Trackpad tab where the iPad works as a mouse and keyboard for the Mac (move, tap to click, two-finger scroll and right click, a text field that sends keys, a few shortcut keys). Events go over a WebSocket and only while the tab is open. Phase 1: a fake receiver that logs the input and a test page that shows the pointer; real input injection on the Mac comes in Phase 2.
+- [ ] 9. Demo mode and docs: one-command demo with fake data, English README with screenshots or GIF, design notes on permissions and security.
 
 ## Phase 2 (needs the Mac mini)
 
 - [ ] Run on the Mac mini; pairing code from `.env`; iPad setup (Add to Home Screen, Guided Access).
 - [ ] Connect the existing AI dashboard (zzemal_ai_dashboard) via its MCP server or API.
 - [ ] ESP32 mood lamp MCP server button; optional small ESP32 status display fed by the same event stream.
+- [ ] Real Mac executors for items 7 and 8: `open`/Shortcuts for quick actions, and pointer and key input (needs macOS Accessibility permission). Behind the pairing code.
 - [ ] Optional remote access (private network) after checking cost.
