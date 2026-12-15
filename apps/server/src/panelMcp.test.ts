@@ -92,6 +92,17 @@ describe('panel MCP server', () => {
     expect(again.status).toBe(404);
   });
 
+  it('keeps the whole request text for the largest allowed approval', async () => {
+    const events = new EventStore(':memory:');
+    const client = await agentFor(createApp({ events }));
+    clients.push(client);
+    const title = 't'.repeat(200);
+    const detail = 'd'.repeat(999) + '끝';
+    void client.callTool({ name: 'request_approval', arguments: { title, detail, timeout_seconds: 5 } }).catch(() => {});
+    await waitFor(() => events.list()[0]?.status === 'waiting_approval');
+    expect(events.list()[0].input).toBe(`${title} — ${detail}`);
+  });
+
   it('treats a timeout as a reject', async () => {
     const events = new EventStore(':memory:');
     const client = await agentFor(createApp({ events }));

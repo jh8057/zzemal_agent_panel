@@ -44,7 +44,7 @@ describe('EventStore', () => {
 
   it('clips long text', () => {
     const store = new EventStore(':memory:', fixed);
-    expect(store.add({ agent: 'a', tool: 't', input: 'x'.repeat(1000) }).input).toHaveLength(500);
+    expect(store.add({ agent: 'a', tool: 't', input: 'x'.repeat(3000) }).input).toHaveLength(1500);
   });
 
   it('persists to a file', () => {
