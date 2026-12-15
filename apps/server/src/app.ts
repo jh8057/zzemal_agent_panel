@@ -68,8 +68,11 @@ export function createApp(options: AppOptions = {}) {
       if (!risky) {
         try {
           risky = await mcp.isDestructive(server, name);
-        } catch {
-          // Could not reach the server: the call below reports the error.
+        } catch (err) {
+          // Fail closed: if we cannot tell whether the tool is destructive, do not run it.
+          const lines = ['안전 확인을 못 해서 실행하지 않았어요.', err instanceof Error ? err.message : String(err)];
+          const result: ActionResult = { buttonId: button.id, tool: button.tool, card: fail(lines), durationMs: 0 };
+          return c.json(result, 502);
         }
       }
       if (risky) {
