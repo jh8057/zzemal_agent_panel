@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { parseMacTargets, type MacTargets } from './macActions.js';
 
 /** One button on the Panel tab. It runs exactly one MCP tool with fixed arguments. */
 export type PanelButton = {
@@ -13,8 +14,8 @@ export type PanelButton = {
 
 /** How to reach an MCP server. */
 export type ServerConfig = (
-  /** In-process server. Config files may only use "fake"; tests can register others. */
-  | { builtin: string }
+  /** In-process server: "fake" (Phase 1 demo tools) or "mac-actions" (with `targets`). Tests can register others. */
+  | { builtin: string; targets?: MacTargets }
   | {
       command: string;
       args?: string[];
@@ -45,7 +46,7 @@ function parseServer(name: string, raw: unknown): ServerConfig {
   const where = `panel config: servers.${name}`;
   if (!NAME.test(name)) throw new Error(`${where}: name must be letters, digits, "_", "-" or "."`);
   if (!isObject(raw)) throw new Error(`${where} must be an object`);
-  const { builtin, command, args, env, allow, risky } = raw;
+  const { builtin, command, args, env, allow, risky, targets } = raw;
   if (!isNameList(allow)) throw new Error(`${where}.allow must be a list of tool names`);
   if (risky !== undefined) {
     if (!isNameList(risky)) throw new Error(`${where}.risky must be a list of tool names`);
@@ -54,8 +55,9 @@ function parseServer(name: string, raw: unknown): ServerConfig {
   }
   const lists = risky === undefined ? { allow } : { allow, risky };
   if (builtin !== undefined) {
-    if (builtin !== 'fake') throw new Error(`${where}.builtin must be "fake"`);
-    return { builtin, ...lists };
+    if (builtin === 'fake') return { builtin, ...lists };
+    if (builtin === 'mac-actions') return { builtin, targets: parseMacTargets(targets, `${where}.targets`), ...lists };
+    throw new Error(`${where}.builtin must be "fake" or "mac-actions"`);
   }
   if (typeof command !== 'string' || !command.trim()) throw new Error(`${where} needs "command" or "builtin"`);
   if (args !== undefined && !(Array.isArray(args) && args.every((a) => typeof a === 'string'))) {

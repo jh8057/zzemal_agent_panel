@@ -39,6 +39,7 @@ The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.jso
 - `allow` is the allow list: a button may only use a tool listed here, checked when the config loads and again on every call.
 - `risky` tools need a confirm step: the iPad shows a confirm card, and the server answers `409 needsConfirm` until the call carries `{ "confirm": true }`. Tools that declare the MCP `destructiveHint` annotation are treated as risky too.
 - A stdio server (`command`, `args`) is started on first use and stopped when the panel server stops. It gets only `PATH`, `HOME` and the variables named in `env`; put their values in `.env`, never in config.
+- `builtin: "mac-actions"` opens things on the Mac without any AI in the loop: tools `open_url`, `open_app` and `run_shortcut` (a macOS Shortcut). Each takes a **name** from the server's `targets` (`urls`, `apps`, `shortcuts`), never a raw URL, path or command, so neither a button nor an agent can open anything that is not listed. URLs must be `http(s)`. In Phase 1 a fake executor only records what would run; the real one comes with the Mac mini (Phase 2).
 - `builtin: "fake"` is the Phase 1 MCP server inside the panel server (fake briefing, build status, records, mood lamp, focus timer and stop all), reached over a real MCP connection in memory.
 
 ## Activity
