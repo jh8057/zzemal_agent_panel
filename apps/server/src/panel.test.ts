@@ -17,8 +17,8 @@ const fakeServer = (extra: object = {}) => ({
 describe('panel config', () => {
   it('loads the repo config: six buttons on the fake MCP server, 모두 멈춤 marked risky', () => {
     const { buttons, servers } = loadPanelConfig(repoConfig);
-    expect(buttons.map((b) => b.label)).toEqual(['오늘 브리핑', '야간 빌드 상태', '기록 요약', '무드등', '집중 25분', '모두 멈춤']);
-    expect(buttons.every((b) => b.tool.startsWith('fake/'))).toBe(true);
+    const fake = buttons.filter((b) => b.tool.startsWith('fake/'));
+    expect(fake.map((b) => b.label)).toEqual(['오늘 브리핑', '야간 빌드 상태', '기록 요약', '무드등', '집중 25분', '모두 멈춤']);
     expect(servers.fake.risky).toEqual(['stop_all']);
   });
 
@@ -44,6 +44,7 @@ describe('panel config', () => {
     const b = { buttons: [] };
     expect(() => parsePanelConfig({ ...b, servers: { s: { builtin: 'fake' } } })).toThrow(/allow/);
     expect(() => parsePanelConfig({ ...b, servers: { s: { builtin: 'other', allow: [] } } })).toThrow(/builtin/);
+    expect(() => parsePanelConfig({ ...b, servers: { s: { builtin: 'mac-actions', allow: [], targets: { urls: { x: 'ftp://a' } } } } })).toThrow(/http/);
     expect(() => parsePanelConfig({ ...b, servers: { s: { allow: [] } } })).toThrow(/command/);
     expect(() => parsePanelConfig({ ...b, servers: { s: fakeServer({ risky: ['build_status'] }) } })).toThrow(/not in allow/);
     // Secrets stay in .env: config may only name variables.

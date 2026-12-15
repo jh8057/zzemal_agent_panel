@@ -4,6 +4,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { createFakeMcpServer } from './fakeMcp.js';
+import { createMacActionsServer, FakeMacExecutor, type MacExecutor } from './macActions.js';
 import type { ServerConfig } from './panel.js';
 
 export type ToolResult = { isError: boolean; lines: string[] };
@@ -14,9 +15,14 @@ export type HubOptions = {
   timeoutMs?: number;
   /** Environment to read `env` names from. */
   env?: NodeJS.ProcessEnv;
+  /** Runs Mac actions. Defaults to the Phase 1 fake executor. */
+  macExecutor?: MacExecutor;
   /** Extra built-in servers, for tests. */
-  builtins?: Record<string, () => McpServer>;
+  builtins?: Record<string, Builtin>;
 };
+
+/** Makes an in-process MCP server from its config. */
+export type Builtin = (config: Extract<ServerConfig, { builtin: string }>) => McpServer;
 
 type Connection = { client: Client; destructive: Set<string> };
 
@@ -31,13 +37,18 @@ export function resultLines(content: unknown): string[] {
 /** Connects lazily to the MCP servers in config and calls their tools. */
 export class McpHub {
   private connections = new Map<string, Promise<Connection>>();
-  private builtins: Record<string, () => McpServer>;
+  private builtins: Record<string, Builtin>;
   private timeoutMs: number;
   private env: NodeJS.ProcessEnv;
 
   constructor(private servers: Record<string, ServerConfig>, options: HubOptions = {}) {
     const now = options.now ?? (() => new Date());
-    this.builtins = { fake: () => createFakeMcpServer(now), ...options.builtins };
+    const macExecutor = options.macExecutor ?? new FakeMacExecutor();
+    this.builtins = {
+      fake: () => createFakeMcpServer(now),
+      'mac-actions': (config) => createMacActionsServer(config.targets ?? {}, macExecutor),
+      ...options.builtins,
+    };
     this.timeoutMs = options.timeoutMs ?? 15_000;
     this.env = options.env ?? process.env;
   }
@@ -81,7 +92,7 @@ export class McpHub {
       const make = this.builtins[config.builtin];
       if (!make) throw new Error(`알 수 없는 내장 서버예요: ${config.builtin}`);
       const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-      await make().connect(serverSide);
+      await make(config).connect(serverSide);
       transport = clientSide;
     } else {
       const env: Record<string, string> = {};
