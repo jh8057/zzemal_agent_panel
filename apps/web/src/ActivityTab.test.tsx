@@ -1,4 +1,5 @@
 import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActivityTab } from './ActivityTab';
 import { FakeEventSource, ev } from './test-utils';
@@ -55,6 +56,29 @@ describe('ActivityTab', () => {
     source.emit('snapshot', []);
     source.emit('event', ev(5, { tool: 'lamp.set_color', status: 'waiting_approval' }));
     expect(screen.getByRole('article', { name: '승인 요청 lamp.set_color' })).toHaveClass('focused');
+  });
+
+  it('sends allow / reject from the approval card', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Live />);
+    FakeEventSource.last!.emit('snapshot', [ev(4, { status: 'waiting_approval', tool: 'request_approval', agent: 'builder', input: 'main에 push' })]);
+    expect(screen.getByRole('article')).toHaveTextContent('builder: main에 push');
+    await userEvent.click(screen.getByRole('button', { name: '허용' }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/approvals/4', expect.objectContaining({ method: 'POST', body: JSON.stringify({ decision: 'allow' }) }));
+    // Buttons stay disabled until the server's update removes the card.
+    expect(screen.getByRole('button', { name: '거부' })).toBeDisabled();
+    FakeEventSource.last!.emit('event', ev(4, { status: 'ok', result: '허용됨' }));
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  });
+
+  it('says so when the request was already handled', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
+    render(<Live />);
+    FakeEventSource.last!.emit('snapshot', [ev(4, { status: 'waiting_approval' })]);
+    await userEvent.click(screen.getByRole('button', { name: '거부' }));
+    expect(await screen.findByText('이미 처리된 요청이에요')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '거부' })).toBeEnabled();
   });
 
   it('shows when the stream drops', () => {

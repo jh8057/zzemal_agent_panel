@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import type { ActivityEvent } from './api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ActivityEvent, AgentCard } from './api';
 
 export type StreamState = 'connecting' | 'live' | 'reconnecting';
 
@@ -8,6 +8,9 @@ export type Activity = {
   state: StreamState;
   /** Id of the approval request that arrived most recently over the live stream (not from the snapshot). */
   newApproval: number | null;
+  /** Cards from `show_card`, newest first (a few at most). */
+  cards: AgentCard[];
+  dismissCard: (id: number) => void;
 };
 
 const MAX = 200;
@@ -24,6 +27,7 @@ export function useActivity(url = '/api/events/stream'): Activity {
   const [events, setEvents] = useState<ActivityEvent[]>([]);
   const [state, setState] = useState<StreamState>('connecting');
   const [newApproval, setNewApproval] = useState<number | null>(null);
+  const [cards, setCards] = useState<AgentCard[]>([]);
   const waiting = useRef(new Set<number>());
 
   useEffect(() => {
@@ -47,9 +51,14 @@ export function useActivity(url = '/api/events/stream'): Activity {
       }
       setEvents((list) => mergeEvent(list, e));
     });
+    source.addEventListener('card', (m) => {
+      const card = JSON.parse((m as MessageEvent).data) as AgentCard;
+      setCards((list) => [card, ...list].slice(0, 3));
+    });
     source.onerror = () => setState('reconnecting');
     return () => source.close();
   }, [url]);
 
-  return { events, state, newApproval };
+  const dismissCard = useCallback((id: number) => setCards((list) => list.filter((c) => c.id !== id)), []);
+  return { events, state, newApproval, cards, dismissCard };
 }

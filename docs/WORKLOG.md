@@ -17,3 +17,4 @@
 ## 2026-12-16
 
 - Backlog 5 (MCP client, PR #5): `servers` in `panel.config.json` with per-server `allow` and `risky` lists, buttons as `server/tool` with fixed args, `McpHub` (lazy connect, 15 s timeout, stdio servers get only named env vars), fake tools moved into an in-process MCP server, confirm step (409 `needsConfirm`) for risky or `destructiveHint` tools with a confirm card on the iPad. Open: "allow list per button" read as one tool with fixed args per button, checked against the server allow list.
+- Backlog 6 (panel MCP server, PR #6, stacked on PR #5): `/mcp` Streamable HTTP server with `show_card` and `request_approval` (waits for the iPad; timeout or disconnect = reject; progress every 10 s), optional bearer token `PANEL_MCP_TOKEN`, `POST /api/approvals/:id`, allow / reject buttons and an agent-card overlay on the iPad. Open: PR #6 must be retargeted to `main` after #5 merges (see PR note).

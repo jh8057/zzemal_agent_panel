@@ -54,3 +54,15 @@ export async function fetchDashboard(): Promise<Dashboard> {
   }
   return body;
 }
+
+export type CardLevel = 'info' | 'ok' | 'warn' | 'error';
+export type AgentCard = { id: number; time: string; agent: string; title: string; lines: string[]; level: CardLevel };
+
+export async function decideApproval(id: number, decision: 'allow' | 'reject'): Promise<void> {
+  const res = await fetch(`/api/approvals/${id}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ decision }),
+  });
+  if (!res.ok) throw new Error(res.status === 404 ? '이미 처리된 요청이에요' : `처리하지 못했어요 (${res.status})`);
+}

@@ -6,6 +6,7 @@ import { useIdle } from './useIdle';
 import { PanelTab } from './PanelTab';
 import { ActivityTab } from './ActivityTab';
 import { DashboardTab } from './DashboardTab';
+import { AgentCards } from './AgentCards';
 
 const SERVER_LABEL: Record<ServerState, string> = {
   checking: '서버 확인 중',
@@ -46,6 +47,8 @@ export function App({ idleMs = IDLE_MS }: { idleMs?: number }) {
         {tab === 'activity' && <ActivityTab events={activity.events} state={activity.state} focusId={activity.newApproval} />}
         {tab === 'dashboard' && <DashboardTab />}
       </main>
+
+      <AgentCards cards={activity.cards} dismiss={activity.dismissCard} />
 
       <nav className="tabbar" role="tablist" aria-label="화면">
         {TABS.map((t) => (

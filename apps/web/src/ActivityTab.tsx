@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import type { ActivityEvent, EventStatus } from './api';
+import { useEffect, useRef, useState, type Ref } from 'react';
+import { decideApproval, type ActivityEvent, type EventStatus } from './api';
 import type { StreamState } from './useActivity';
 
 const STATUS_LABEL: Record<EventStatus, string> = {
@@ -44,19 +44,7 @@ export function ActivityTab({ events, state, focusId = null }: Props) {
       {approvals.length > 0 && (
         <div className="approvals">
           {approvals.map((e) => (
-            <article
-              key={e.id}
-              ref={e.id === focusId ? focused : undefined}
-              className={e.id === focusId ? 'approval-card focused' : 'approval-card'}
-              aria-label={`승인 요청 ${e.tool}`}
-            >
-              <h2>승인 요청</h2>
-              <p>
-                <strong>{e.agent}</strong> 이(가) <code>{e.tool}</code> 를 실행하려고 해요.
-              </p>
-              <p className="approval-input">{e.input}</p>
-              <p className="hint">허용 / 거부 버튼은 6번 항목에서 붙어요.</p>
-            </article>
+            <ApprovalCard key={e.id} e={e} focused={e.id === focusId} cardRef={e.id === focusId ? focused : undefined} />
           ))}
         </div>
       )}
@@ -78,6 +66,49 @@ export function ActivityTab({ events, state, focusId = null }: Props) {
         </ol>
       )}
     </div>
+  );
+}
+
+function ApprovalCard({ e, focused, cardRef }: { e: ActivityEvent; focused: boolean; cardRef?: Ref<HTMLElement> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const decide = async (decision: 'allow' | 'reject') => {
+    setBusy(true);
+    setError(null);
+    try {
+      // The card disappears when the server's update arrives over the stream.
+      await decideApproval(e.id, decision);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <article ref={cardRef} className={focused ? 'approval-card focused' : 'approval-card'} aria-label={`승인 요청 ${e.tool}`}>
+      <h2>승인 요청</h2>
+      {e.tool === 'request_approval' ? (
+        // Asked through the panel MCP server: the input is the request itself.
+        <p>
+          <strong>{e.agent}</strong>: {e.input}
+        </p>
+      ) : (
+        <>
+          <p>
+            <strong>{e.agent}</strong> 이(가) <code>{e.tool}</code> 를 실행하려고 해요.
+          </p>
+          <p className="approval-input">{e.input}</p>
+        </>
+      )}
+      <div className="confirm-actions">
+        <button className="approve-yes" disabled={busy} onClick={() => decide('allow')}>
+          허용
+        </button>
+        <button className="confirm-yes" disabled={busy} onClick={() => decide('reject')}>
+          거부
+        </button>
+      </div>
+      {error && <p className="error">{error}</p>}
+    </article>
   );
 }
 
