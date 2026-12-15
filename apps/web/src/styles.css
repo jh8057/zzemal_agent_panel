@@ -168,7 +168,7 @@ body {
 }
 
 .approval-card h2 { margin: 0 0 8px; font-size: 20px; color: #d29922; }
-.approval-card p { margin: 4px 0; }
+.approval-card p { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .approval-card.focused { outline: 3px solid #d29922; }
 .approval-input { color: var(--muted); }
 

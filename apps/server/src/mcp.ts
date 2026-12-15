@@ -74,13 +74,20 @@ export class McpHub {
   }
 
   private connect(server: string): Promise<Connection> {
-    let conn = this.connections.get(server);
-    if (!conn) {
-      conn = this.open(server);
-      // A failed connection is retried on the next press instead of being cached.
-      conn.catch(() => this.connections.delete(server));
-      this.connections.set(server, conn);
-    }
+    const cached = this.connections.get(server);
+    if (cached) return cached;
+    const conn: Promise<Connection> = this.open(server).then((c) => {
+      // A server that exits later (or a dropped transport) is reopened on the next press.
+      c.client.onclose = () => {
+        if (this.connections.get(server) === conn) this.connections.delete(server);
+      };
+      return c;
+    });
+    // A failed connection is retried on the next press instead of being cached.
+    conn.catch(() => {
+      if (this.connections.get(server) === conn) this.connections.delete(server);
+    });
+    this.connections.set(server, conn);
     return conn;
   }
 
@@ -103,9 +110,15 @@ export class McpHub {
       transport = new StdioClientTransport({ command: config.command, args: config.args ?? [], env, stderr: 'inherit' });
     }
     const client = new Client({ name: 'zzemal-agent-panel', version: '0.1.0' });
-    await client.connect(transport, { timeout: this.timeoutMs });
-    const { tools } = await client.listTools(undefined, { timeout: this.timeoutMs });
-    const destructive = new Set(tools.filter((t) => t.annotations?.destructiveHint === true).map((t) => t.name));
-    return { client, destructive };
+    try {
+      await client.connect(transport, { timeout: this.timeoutMs });
+      const { tools } = await client.listTools(undefined, { timeout: this.timeoutMs });
+      const destructive = new Set(tools.filter((t) => t.annotations?.destructiveHint === true).map((t) => t.name));
+      return { client, destructive };
+    } catch (err) {
+      // Do not leave a half-open client (or a stdio child process) behind.
+      await client.close().catch(() => {});
+      throw err;
+    }
   }
 }

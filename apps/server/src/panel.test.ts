@@ -83,6 +83,34 @@ describe('MCP hub', () => {
     expect((await hub.call('echo', 'echo', {})).isError).toBe(true);
   }, 20_000);
 
+  it('closes a server that connects but cannot list its tools', async () => {
+    let closed = 0;
+    // An McpServer with no tools does not answer tools/list.
+    const empty = () => {
+      const s = new McpServer({ name: 'empty', version: '0' });
+      s.server.onclose = () => void closed++;
+      return s;
+    };
+    hub = new McpHub({ e: { builtin: 'empty', allow: ['x'] } }, { builtins: { empty } });
+    await expect(hub.call('e', 'x')).rejects.toThrow();
+    expect(closed).toBe(1);
+  });
+
+  it('reconnects after a server goes away', async () => {
+    const made: McpServer[] = [];
+    const tracked = () => {
+      const s = new McpServer({ name: 't', version: '0' });
+      s.registerTool('ping', {}, async () => ({ content: [{ type: 'text', text: 'pong' }] }));
+      made.push(s);
+      return s;
+    };
+    hub = new McpHub({ t: { builtin: 'tracked', allow: ['ping'] } }, { builtins: { tracked } });
+    expect((await hub.call('t', 'ping')).lines).toEqual(['pong']);
+    await made[0].close();
+    expect((await hub.call('t', 'ping')).lines).toEqual(['pong']);
+    expect(made).toHaveLength(2);
+  });
+
   it('reports a server that cannot start, and tries again on the next call', async () => {
     hub = new McpHub({ broken: { command: '/nonexistent/mcp-server', allow: ['x'] } }, { timeoutMs: 3000 });
     await expect(hub.call('broken', 'x')).rejects.toThrow();
@@ -151,6 +179,32 @@ describe('panel actions API', () => {
     const ok = await post(app, 'focus', { confirm: true });
     expect(ok.status).toBe(200);
     expect((await ok.json()).card.status).toBe('ok');
+    await mcp.close();
+  });
+
+  it('does not run a tool when the destructive check fails, even if the server comes back', async () => {
+    let attempts = 0;
+    let ran = 0;
+    const flaky = () => {
+      attempts++;
+      if (attempts === 1) throw new Error('first connect fails');
+      const s = new McpServer({ name: 'flaky', version: '0' });
+      s.registerTool('wipe', { annotations: { destructiveHint: true } }, async () => {
+        ran++;
+        return { content: [{ type: 'text', text: 'wiped' }] };
+      });
+      return s;
+    };
+    const servers = { f: { builtin: 'flaky', allow: ['wipe'] } };
+    const buttons = [{ id: 'wipe', label: '지우기', tool: 'f/wipe' }];
+    const mcp = new McpHub(servers, { builtins: { flaky } });
+    const app = createApp({ panel: { servers, buttons }, mcp });
+    const first = await post(app, 'wipe');
+    expect(first.status).toBe(502);
+    expect((await first.json()).card.lines[0]).toContain('안전 확인');
+    // Once reachable, the tool is known to be destructive and asks first.
+    expect((await post(app, 'wipe')).status).toBe(409);
+    expect(ran).toBe(0);
     await mcp.close();
   });
 

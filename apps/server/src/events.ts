@@ -42,7 +42,8 @@ const toEvent = (r: Row): ActivityEvent => {
   return e;
 };
 
-const MAX_TEXT = 500;
+// Long enough for a full approval request (title 200 + detail 1000), so nothing the person decides on is cut.
+export const MAX_TEXT = 1500;
 const clip = (s: string) => (s.length > MAX_TEXT ? `${s.slice(0, MAX_TEXT - 1)}…` : s);
 
 /** Activity events in SQLite, with in-process listeners for the SSE stream. */
