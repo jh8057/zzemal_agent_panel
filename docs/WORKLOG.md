@@ -13,3 +13,7 @@
 - Backlog 4 (dashboard, PR #4, stacked on PR #3): `GET /api/dashboard` (fake), Dashboard tab with clock, schedule, builds and records; back to the dashboard after 3 idle minutes; jump to the Activity tab and highlight a newly arrived approval request. SSE subscription moved up to `App`. Open: approve / reject buttons (item 6).
 - Backlog: added items 7 (Mac quick actions: open a page, an app or a shortcut from a button, no AI) and 8 (iPad as trackpad and keyboard for the Mac) as extras after the MCP work, at the owner's request. Demo and docs moved to item 9. Real Mac executors for both added to Phase 2.
 - Backlog: added item 9 (study mate: 순공 timer and today's AI session time) at the owner's request. Demo and docs moved to item 10.
+
+## 2026-12-16
+
+- Backlog 5 (MCP client, PR #5): `servers` in `panel.config.json` with per-server `allow` and `risky` lists, buttons as `server/tool` with fixed args, `McpHub` (lazy connect, 15 s timeout, stdio servers get only named env vars), fake tools moved into an in-process MCP server, confirm step (409 `needsConfirm`) for risky or `destructiveHint` tools with a confirm card on the iPad. Open: "allow list per button" read as one tool with fixed args per button, checked against the server allow list.

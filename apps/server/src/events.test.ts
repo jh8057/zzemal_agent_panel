@@ -97,7 +97,10 @@ describe('fake event generator', () => {
 });
 
 describe('events API', () => {
-  const panel = parsePanelConfig({ buttons: [{ id: 'lamp', label: '무드등', tool: 'fake.mood_lamp' }] });
+  const panel = parsePanelConfig({
+    servers: { fake: { builtin: 'fake', allow: ['mood_lamp'] } },
+    buttons: [{ id: 'lamp', label: '무드등', tool: 'fake/mood_lamp' }],
+  });
 
   it('records button presses as activity events', async () => {
     const events = new EventStore(':memory:', fixed);
@@ -105,7 +108,7 @@ describe('events API', () => {
     await app.request('/api/actions/lamp', { method: 'POST' });
     const body = await (await app.request('/api/events')).json();
     expect(body.events).toHaveLength(1);
-    expect(body.events[0]).toMatchObject({ agent: 'panel', tool: 'fake.mood_lamp', input: '무드등', status: 'ok' });
+    expect(body.events[0]).toMatchObject({ agent: 'panel', tool: 'fake/mood_lamp', input: '무드등', status: 'ok' });
     expect(body.events[0].result).toContain('켰어요');
   });
 

@@ -23,11 +23,23 @@ The panel server is both an MCP **client** (buttons call tools on registered MCP
 
 Vite + React + TypeScript (PWA) · Node + Hono · official MCP TypeScript SDK · SSE · SQLite. Runs on a home Mac mini on the local network. No paid services.
 
-## Panel buttons
+## Panel buttons and MCP servers
 
-The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.json) (`id`, `label`, `tool`, optional `icon`). Pressing one calls `POST /api/actions/:id`; the server runs the button's tool and returns a result card (`title`, `status`, `lines`). `GET /api/panel` lists the buttons.
+The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.json). Each button runs exactly one MCP tool, written `server/tool`, with fixed `args` from config; the iPad never sends arguments of its own. `GET /api/panel` lists the buttons and `POST /api/actions/:id` runs one and returns a result card (`title`, `status`, `lines`) built from the tool's text output.
 
-In Phase 1 every tool is a fake (`fake.briefing`, `fake.build_status`, `fake.records_summary`, `fake.mood_lamp`, `fake.focus_timer`, `fake.stop_all`) with no effect outside the server process. A button whose tool is not one of these gets a 403 error card, so the panel cannot run anything else. Real MCP tools, per-button allow lists and approval for risky tools come with backlog item 5.
+`servers` says how to reach each MCP server and what buttons may do there:
+
+```json
+"servers": {
+  "fake": { "builtin": "fake", "allow": ["briefing", "stop_all"], "risky": ["stop_all"] },
+  "lamp": { "command": "node", "args": ["path/to/lamp-server.js"], "env": ["LAMP_HOST"], "allow": ["set_color"] }
+}
+```
+
+- `allow` is the allow list: a button may only use a tool listed here, checked when the config loads and again on every call.
+- `risky` tools need a confirm step: the iPad shows a confirm card, and the server answers `409 needsConfirm` until the call carries `{ "confirm": true }`. Tools that declare the MCP `destructiveHint` annotation are treated as risky too.
+- A stdio server (`command`, `args`) is started on first use and stopped when the panel server stops. It gets only `PATH`, `HOME` and the variables named in `env`; put their values in `.env`, never in config.
+- `builtin: "fake"` is the Phase 1 MCP server inside the panel server (fake briefing, build status, records, mood lamp, focus timer and stop all), reached over a real MCP connection in memory.
 
 ## Activity
 
