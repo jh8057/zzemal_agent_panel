@@ -104,9 +104,16 @@ export function attachTrackpad(server: Server, receiver: InputReceiver, path = T
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
 
   server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-    const url = new URL(req.url ?? '/', 'http://local');
+    let pathname: string;
+    try {
+      pathname = new URL(req.url ?? '/', 'http://local').pathname;
+    } catch {
+      // A request target URL() cannot parse would otherwise throw here and stop the whole server.
+      socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+      return;
+    }
     // Once an upgrade listener exists Node stops closing unknown upgrades, so answer them here.
-    if (url.pathname !== path) {
+    if (pathname !== path) {
       socket.end('HTTP/1.1 404 Not Found\r\n\r\n');
       return;
     }
@@ -118,6 +125,8 @@ export function attachTrackpad(server: Server, receiver: InputReceiver, path = T
   });
 
   wss.on('connection', (ws: WebSocket) => {
+    // Oversized or malformed frames emit 'error' on the socket; without a listener that would crash the server.
+    ws.on('error', () => ws.terminate());
     const send = (msg: object) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
     send({ t: 'pointer', ...receiver.pointer() });
     ws.on('message', (data) => {

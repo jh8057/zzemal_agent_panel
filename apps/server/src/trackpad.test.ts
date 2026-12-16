@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
+import { connect } from 'node:net';
 import { WebSocket } from 'ws';
 import { attachTrackpad, FakeInputReceiver, parseInput, TRACKPAD_PATH } from './trackpad.js';
 
@@ -97,5 +98,30 @@ describe('trackpad WebSocket', () => {
     const same = await open(`${base}${TRACKPAD_PATH}`, `http://127.0.0.1:${port}`);
     same.ws.close();
     await expect(open(`${base}/api/other`)).rejects.toThrow(/404/);
+  });
+
+  it('survives an unparsable request target and an oversized frame', async () => {
+    const base = await start(new FakeInputReceiver());
+    const port = Number(new URL(base).port);
+    const reply = await new Promise<string>((resolve) => {
+      const sock = connect(port, '127.0.0.1', () =>
+        sock.write('GET //[ HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n'),
+      );
+      let data = '';
+      sock.on('data', (d) => (data += d));
+      sock.on('close', () => resolve(data));
+    });
+    expect(reply).toMatch(/400/);
+
+    const big = await open(`${base}${TRACKPAD_PATH}`);
+    await big.next();
+    const closed = new Promise<number>((r) => big.ws.on('close', (code) => r(code)));
+    big.ws.send('x'.repeat(10_000));
+    expect(await closed).not.toBe(1000);
+
+    // Still serving.
+    const again = await open(`${base}${TRACKPAD_PATH}`);
+    expect(await again.next()).toMatchObject({ t: 'pointer' });
+    again.ws.close();
   });
 });
