@@ -1,17 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { fetchDashboard, type Dashboard } from './api';
+import { useNow } from './useNow';
 
-function useNow(intervalMs = 1000) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), intervalMs);
-    return () => clearInterval(t);
-  }, [intervalMs]);
-  return now;
+const pad = (n: number) => String(n).padStart(2, '0');
+const date = (d: Date) => d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
+
+export function greeting(hour: number) {
+  if (hour < 5) return '깊은 밤이에요';
+  if (hour < 11) return '좋은 아침이에요';
+  if (hour < 17) return '좋은 오후예요';
+  if (hour < 21) return '좋은 저녁이에요';
+  return '편안한 밤이에요';
 }
-
-const clock = (d: Date) => d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
-const date = (d: Date) => d.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 
 export function DashboardTab({ refreshMs = 5 * 60_000 }: { refreshMs?: number }) {
   const now = useNow();
@@ -39,13 +39,21 @@ export function DashboardTab({ refreshMs = 5 * 60_000 }: { refreshMs?: number })
   return (
     <div className="dashboard">
       <section className="clock" aria-label="시계">
-        <time className="clock-time" dateTime={now.toISOString()}>{clock(now)}</time>
+        <span className="clock-greeting">{greeting(now.getHours())}</span>
+        <time className="clock-time" dateTime={now.toISOString()}>
+          <span>{pad(now.getHours())}</span>
+          <span className="clock-colon" aria-hidden="true">:</span>
+          <span>{pad(now.getMinutes())}</span>
+        </time>
+        <span className="clock-minute" aria-hidden="true">
+          <span style={{ width: `${((now.getSeconds() + 1) / 60) * 100}%` }} />
+        </span>
         <span className="clock-date">{date(now)}</span>
       </section>
       {error && !data && <p className="placeholder error">{error}</p>}
       {data && (
         <div className="dash-grid">
-          <section className="dash-card" aria-label="오늘 일정">
+          <section className="dash-card" aria-label="오늘 일정" style={{ '--i': 0 } as CSSProperties}>
             <h2>오늘 일정</h2>
             <ul>
               {data.schedule.map((s) => (
@@ -55,7 +63,7 @@ export function DashboardTab({ refreshMs = 5 * 60_000 }: { refreshMs?: number })
               ))}
             </ul>
           </section>
-          <section className="dash-card" aria-label="지난밤 빌드">
+          <section className="dash-card" aria-label="지난밤 빌드" style={{ '--i': 1 } as CSSProperties}>
             <h2>지난밤 빌드</h2>
             <ul>
               {data.builds.map((b) => (
@@ -66,7 +74,7 @@ export function DashboardTab({ refreshMs = 5 * 60_000 }: { refreshMs?: number })
               ))}
             </ul>
           </section>
-          <section className="dash-card" aria-label="기록 요약">
+          <section className="dash-card" aria-label="기록 요약" style={{ '--i': 2 } as CSSProperties}>
             <h2>기록 요약</h2>
             <ul>
               <li>이번 주 기록 {data.records.count}개</li>

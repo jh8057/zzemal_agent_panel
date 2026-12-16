@@ -14,7 +14,7 @@ describe('EventStore', () => {
     const store = new EventStore(':memory:', fixed);
     const a = store.add({ agent: 'a', tool: 't1', input: 'x' });
     store.add({ agent: 'b', tool: 't2', input: 'y' });
-    expect(a).toEqual({ id: 1, time: '2026-12-15T00:00:00.000Z', agent: 'a', tool: 't1', input: 'x', status: 'running' });
+    expect(a).toEqual({ id: 1, time: '2026-12-15T00:00:00.000Z', agent: 'a', tool: 't1', input: 'x', status: 'running', kind: 'tool' });
     expect(store.update(a.id, { status: 'ok', result: 'done', durationMs: 42 })).toMatchObject({ status: 'ok', result: 'done', durationMs: 42 });
     expect(store.list().map((e) => e.id)).toEqual([2, 1]);
     expect(store.list(1)).toHaveLength(1);
@@ -137,5 +137,26 @@ describe('events API', () => {
     expect(text).toContain('id: 2');
     await reader.cancel();
     controller.abort();
+  });
+});
+
+describe('EventStore columns added later', () => {
+  it('keeps kind, session and detail, and upgrades an older database file', async () => {
+    const { mkdtempSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { DatabaseSync } = await import('node:sqlite');
+    const path = join(mkdtempSync(join(tmpdir(), 'panel-')), 'old.sqlite');
+    const old = new DatabaseSync(path);
+    old.exec(`CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, time TEXT NOT NULL, agent TEXT NOT NULL,
+      tool TEXT NOT NULL, input TEXT NOT NULL, status TEXT NOT NULL, result TEXT, error TEXT, duration_ms INTEGER)`);
+    old.exec(`INSERT INTO events (time, agent, tool, input, status) VALUES ('2026-01-01T00:00:00.000Z', 'a', 't', 'x', 'ok')`);
+    old.close();
+
+    const store = new EventStore(path);
+    expect(store.list()[0]).toMatchObject({ input: 'x', kind: 'tool' });
+    const added = store.add({ agent: 'a', tool: '요청', input: 'hi', kind: 'prompt', session: 's1', detail: 'raw' });
+    expect(store.get(added.id)).toMatchObject({ kind: 'prompt', session: 's1', detail: 'raw' });
+    store.close();
   });
 });

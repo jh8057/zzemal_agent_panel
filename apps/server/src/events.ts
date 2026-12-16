@@ -2,7 +2,14 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export type EventStatus = 'running' | 'waiting_approval' | 'ok' | 'error';
+/** `warn`: finished, but not cleanly (a command exited non-zero). The agent usually carries on. */
+export type EventStatus = 'running' | 'waiting_approval' | 'ok' | 'warn' | 'error';
+
+/**
+ * What a row is. `tool` is a tool call; Claude Code sessions also log the person's request (`prompt`),
+ * Claude's answer at the end of a turn (`reply`) and notices such as "waiting for your input" (`notice`).
+ */
+export type EventKind = 'tool' | 'prompt' | 'reply' | 'notice';
 
 /** One agent tool call, shown as a row on the Activity tab. Updated in place as it progresses. */
 export type ActivityEvent = {
@@ -17,9 +24,19 @@ export type ActivityEvent = {
   result?: string;
   error?: string;
   durationMs?: number;
+  /** Defaults to `tool`. */
+  kind: EventKind;
+  /** Agent session the row belongs to (Claude Code session id), so the iPad can group a conversation. */
+  session?: string;
+  /** The raw input (e.g. the shell command) when `input` is a plain-language description of it. */
+  detail?: string;
 };
 
-export type NewEvent = Omit<ActivityEvent, 'id' | 'time' | 'status'> & { time?: string; status?: EventStatus };
+export type NewEvent = Omit<ActivityEvent, 'id' | 'time' | 'status' | 'kind'> & {
+  time?: string;
+  status?: EventStatus;
+  kind?: EventKind;
+};
 export type EventPatch = Partial<Pick<ActivityEvent, 'status' | 'result' | 'error' | 'durationMs'>>;
 
 type Row = {
@@ -32,10 +49,15 @@ type Row = {
   result: string | null;
   error: string | null;
   duration_ms: number | null;
+  kind: EventKind | null;
+  session: string | null;
+  detail: string | null;
 };
 
 const toEvent = (r: Row): ActivityEvent => {
-  const e: ActivityEvent = { id: r.id, time: r.time, agent: r.agent, tool: r.tool, input: r.input, status: r.status };
+  const e: ActivityEvent = { id: r.id, time: r.time, agent: r.agent, tool: r.tool, input: r.input, status: r.status, kind: r.kind ?? 'tool' };
+  if (r.session !== null) e.session = r.session;
+  if (r.detail !== null) e.detail = r.detail;
   if (r.result !== null) e.result = r.result;
   if (r.error !== null) e.error = r.error;
   if (r.duration_ms !== null) e.durationMs = r.duration_ms;
@@ -66,11 +88,19 @@ export class EventStore {
       error TEXT,
       duration_ms INTEGER
     )`);
+    // Columns added after the first release: add them to databases created before.
+    const have = new Set((this.db.prepare('PRAGMA table_info(events)').all() as { name: string }[]).map((c) => c.name));
+    for (const [name, type] of [['kind', 'TEXT'], ['session', 'TEXT'], ['detail', 'TEXT']] as const) {
+      if (!have.has(name)) this.db.exec(`ALTER TABLE events ADD COLUMN ${name} ${type}`);
+    }
   }
 
   add(e: NewEvent): ActivityEvent {
     const { lastInsertRowid } = this.db
-      .prepare('INSERT INTO events (time, agent, tool, input, status, result, error, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .prepare(
+        `INSERT INTO events (time, agent, tool, input, status, result, error, duration_ms, kind, session, detail)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
       .run(
         e.time ?? this.now().toISOString(),
         e.agent,
@@ -80,6 +110,9 @@ export class EventStore {
         e.result === undefined ? null : clip(e.result),
         e.error === undefined ? null : clip(e.error),
         e.durationMs ?? null,
+        e.kind ?? 'tool',
+        e.session ?? null,
+        e.detail === undefined ? null : clip(e.detail),
       );
     return this.emit(Number(lastInsertRowid));
   }

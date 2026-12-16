@@ -22,32 +22,63 @@ describe('ActivityTab', () => {
   beforeEach(() => vi.stubGlobal('EventSource', FakeEventSource));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shows the snapshot, live updates and status counts', () => {
+  it('shows the snapshot and live updates as a conversation feed', async () => {
     const { unmount } = render(<Live />);
     const source = FakeEventSource.last!;
     expect(source.url).toBe('/api/events/stream');
     expect(screen.getByText('아직 활동이 없어요.')).toBeInTheDocument();
 
-    source.emit('snapshot', [ev(2, { status: 'waiting_approval' }), ev(1, { status: 'ok', result: '24개 통과', durationMs: 2140 })]);
+    const time = new Date().toISOString();
+    source.emit('snapshot', [ev(2, { time, status: 'waiting_approval' }), ev(1, { time, status: 'ok', result: '24개 통과', durationMs: 2140 })]);
     expect(screen.getByText('실시간')).toBeInTheDocument();
-    const timeline = screen.getByRole('list', { name: '활동 타임라인' });
-    expect(within(timeline).getAllByRole('listitem')).toHaveLength(2);
-    expect(timeline).toHaveTextContent('24개 통과');
-    expect(timeline).toHaveTextContent('2.1초');
-    expect(screen.getByLabelText('승인 대기')).toHaveTextContent('1');
+    const feed = screen.getByRole('list', { name: '대화' });
+    expect(screen.getByRole('article', { name: '세션 nightly-builder' })).toHaveTextContent('확인 필요');
     expect(screen.getByRole('article', { name: '승인 요청 npm.test' })).not.toHaveClass('focused');
+    expect(within(feed).getByLabelText('작업 요약')).toHaveTextContent('2외부 도구');
 
-    source.emit('event', ev(3, { tool: 'git.pull' }));
-    source.emit('event', ev(2, { status: 'error', error: '시간 초과' }));
-    expect(within(timeline).getAllByRole('listitem')[0]).toHaveTextContent('git.pull');
-    expect(timeline).toHaveTextContent('시간 초과');
-    expect(screen.getByLabelText('실행 중')).toHaveTextContent('1');
-    expect(screen.getByLabelText('승인 대기')).toHaveTextContent('0');
-    expect(screen.getByLabelText('실패')).toHaveTextContent('1');
-    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    // Steps stay folded until asked for.
+    expect(within(feed).queryByRole('list', { name: '진행 단계' })).not.toBeInTheDocument();
+    await userEvent.click(within(feed).getByRole('button', { name: '단계 2개 모두 보기' }));
+    const steps = within(feed).getByRole('list', { name: '진행 단계' });
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(2);
+    expect(steps).toHaveTextContent('24개 통과');
+    expect(steps).toHaveTextContent('2.1초');
+
+    source.emit('event', ev(3, { time, tool: 'git.pull' }));
+    source.emit('event', ev(2, { time, status: 'error', error: '시간 초과' }));
+    expect(within(steps).getAllByRole('listitem').at(-1)).toHaveTextContent('git.pull');
+    expect(within(feed).getByRole('list', { name: '문제' })).toHaveTextContent('시간 초과');
+    expect(screen.getByRole('article', { name: '세션 nightly-builder' })).toHaveTextContent('작업 중');
+    expect(screen.queryByRole('article', { name: /승인 요청/ })).not.toBeInTheDocument();
 
     unmount();
     expect(source.closed).toBe(true);
+  });
+
+  it('shows a Claude turn as request, summary and answer, never the raw command up front', async () => {
+    render(<Live />);
+    const claude = { agent: 'claude · my-app', session: 's1', time: new Date().toISOString() };
+    FakeEventSource.last!.emit('snapshot', [
+      ev(14, { ...claude, kind: 'reply', tool: '답변', input: '테스트 3개가 실패해서 고쳤어요', status: 'ok' }),
+      ev(13, { ...claude, tool: 'Edit', input: 'App.tsx 고치기', detail: '/w/src/App.tsx', status: 'ok' }),
+      ev(12, { ...claude, tool: 'Bash', input: 'Run tests', detail: 'npm test', status: 'warn', result: '종료 코드 1 · 3 failed' }),
+      ev(11, { ...claude, kind: 'prompt', tool: '요청', input: '테스트 돌려줘', status: 'ok' }),
+    ]);
+    const session = screen.getByRole('article', { name: '세션 claude · my-app' });
+    expect(session).toHaveTextContent('my-app');
+    expect(session).toHaveTextContent('완료');
+    expect(session).toHaveTextContent('테스트 돌려줘');
+    const feed = screen.getByRole('list', { name: '대화' });
+    expect(feed).toHaveTextContent('요청테스트 돌려줘');
+    const summary = within(feed).getByLabelText('작업 요약');
+    expect(summary).toHaveTextContent('1수정');
+    expect(summary).toHaveTextContent('1명령');
+    expect(summary).toHaveTextContent('고친 파일App.tsx');
+    expect(feed).toHaveTextContent('답변테스트 3개가 실패해서 고쳤어요');
+    expect(feed).not.toHaveTextContent('npm test');
+    await userEvent.click(within(feed).getByRole('button', { name: /모두 보기/ }));
+    expect(feed).toHaveTextContent('Run tests');
+    expect(feed).toHaveTextContent('npm test');
   });
 
   it('highlights an approval request that arrives live', () => {
@@ -63,13 +94,13 @@ describe('ActivityTab', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<Live />);
     FakeEventSource.last!.emit('snapshot', [ev(4, { status: 'waiting_approval', tool: 'request_approval', agent: 'builder', input: 'main에 push' })]);
-    expect(screen.getByRole('article')).toHaveTextContent('builder: main에 push');
+    expect(screen.getByRole('article', { name: /승인 요청/ })).toHaveTextContent('builder: main에 push');
     await userEvent.click(screen.getByRole('button', { name: '허용' }));
     expect(fetchMock).toHaveBeenCalledWith('/api/approvals/4', expect.objectContaining({ method: 'POST', body: JSON.stringify({ decision: 'allow' }) }));
     // Buttons stay disabled until the server's update removes the card.
     expect(screen.getByRole('button', { name: '거부' })).toBeDisabled();
     FakeEventSource.last!.emit('event', ev(4, { status: 'ok', result: '허용됨' }));
-    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: /승인 요청/ })).not.toBeInTheDocument();
   });
 
   it('says so when the request was already handled', async () => {

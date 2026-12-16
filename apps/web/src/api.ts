@@ -27,7 +27,9 @@ export async function runAction(id: string, confirm = false): Promise<ActionResu
   throw new Error(`실행에 실패했어요 (${res.status})`);
 }
 
-export type EventStatus = 'running' | 'waiting_approval' | 'ok' | 'error';
+export type EventStatus = 'running' | 'waiting_approval' | 'ok' | 'warn' | 'error';
+/** `tool` step, the person's `prompt`, Claude's `reply` at the end of a turn, or a `notice` ("needs you"). */
+export type EventKind = 'tool' | 'prompt' | 'reply' | 'notice';
 export type ActivityEvent = {
   id: number;
   time: string;
@@ -38,6 +40,11 @@ export type ActivityEvent = {
   result?: string;
   error?: string;
   durationMs?: number;
+  /** Missing on rows from older servers: treat as `tool`. */
+  kind?: EventKind;
+  session?: string;
+  /** Raw input (e.g. the shell command) when `input` describes it in words. */
+  detail?: string;
 };
 
 export type Dashboard = {
