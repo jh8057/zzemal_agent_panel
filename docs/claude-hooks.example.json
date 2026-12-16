@@ -1,5 +1,22 @@
 {
   "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://localhost:8787/api/hooks/claude",
+            "timeout": 5,
+            "headers": {
+              "Authorization": "Bearer $PANEL_MCP_TOKEN"
+            },
+            "allowedEnvVars": [
+              "PANEL_MCP_TOKEN"
+            ]
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "*",
@@ -8,8 +25,12 @@
             "type": "http",
             "url": "http://localhost:8787/api/hooks/claude",
             "timeout": 5,
-            "headers": { "Authorization": "Bearer $PANEL_MCP_TOKEN" },
-            "allowedEnvVars": ["PANEL_MCP_TOKEN"]
+            "headers": {
+              "Authorization": "Bearer $PANEL_MCP_TOKEN"
+            },
+            "allowedEnvVars": [
+              "PANEL_MCP_TOKEN"
+            ]
           }
         ]
       }
@@ -22,8 +43,12 @@
             "type": "http",
             "url": "http://localhost:8787/api/hooks/claude",
             "timeout": 5,
-            "headers": { "Authorization": "Bearer $PANEL_MCP_TOKEN" },
-            "allowedEnvVars": ["PANEL_MCP_TOKEN"]
+            "headers": {
+              "Authorization": "Bearer $PANEL_MCP_TOKEN"
+            },
+            "allowedEnvVars": [
+              "PANEL_MCP_TOKEN"
+            ]
           }
         ]
       }
@@ -36,8 +61,29 @@
             "type": "http",
             "url": "http://localhost:8787/api/hooks/claude",
             "timeout": 5,
-            "headers": { "Authorization": "Bearer $PANEL_MCP_TOKEN" },
-            "allowedEnvVars": ["PANEL_MCP_TOKEN"]
+            "headers": {
+              "Authorization": "Bearer $PANEL_MCP_TOKEN"
+            },
+            "allowedEnvVars": [
+              "PANEL_MCP_TOKEN"
+            ]
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://localhost:8787/api/hooks/claude",
+            "timeout": 5,
+            "headers": {
+              "Authorization": "Bearer $PANEL_MCP_TOKEN"
+            },
+            "allowedEnvVars": [
+              "PANEL_MCP_TOKEN"
+            ]
           }
         ]
       }
@@ -49,8 +95,12 @@
             "type": "http",
             "url": "http://localhost:8787/api/hooks/claude",
             "timeout": 5,
-            "headers": { "Authorization": "Bearer $PANEL_MCP_TOKEN" },
-            "allowedEnvVars": ["PANEL_MCP_TOKEN"]
+            "headers": {
+              "Authorization": "Bearer $PANEL_MCP_TOKEN"
+            },
+            "allowedEnvVars": [
+              "PANEL_MCP_TOKEN"
+            ]
           }
         ]
       }
@@ -62,8 +112,12 @@
             "type": "http",
             "url": "http://localhost:8787/api/hooks/claude",
             "timeout": 1,
-            "headers": { "Authorization": "Bearer $PANEL_MCP_TOKEN" },
-            "allowedEnvVars": ["PANEL_MCP_TOKEN"]
+            "headers": {
+              "Authorization": "Bearer $PANEL_MCP_TOKEN"
+            },
+            "allowedEnvVars": [
+              "PANEL_MCP_TOKEN"
+            ]
           }
         ]
       }

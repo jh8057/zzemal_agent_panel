@@ -1,14 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { fetchDashboard, type Dashboard } from './api';
-
-function useNow(intervalMs = 1000) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), intervalMs);
-    return () => clearInterval(t);
-  }, [intervalMs]);
-  return now;
-}
+import { useNow } from './useNow';
 
 const clock = (d: Date) => d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
 const date = (d: Date) => d.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
@@ -39,13 +31,16 @@ export function DashboardTab({ refreshMs = 5 * 60_000 }: { refreshMs?: number })
   return (
     <div className="dashboard">
       <section className="clock" aria-label="시계">
-        <time className="clock-time" dateTime={now.toISOString()}>{clock(now)}</time>
+        <time className="clock-time" dateTime={now.toISOString()}>
+          {clock(now)}
+          <span className="clock-sec" aria-hidden="true">{String(now.getSeconds()).padStart(2, '0')}</span>
+        </time>
         <span className="clock-date">{date(now)}</span>
       </section>
       {error && !data && <p className="placeholder error">{error}</p>}
       {data && (
         <div className="dash-grid">
-          <section className="dash-card" aria-label="오늘 일정">
+          <section className="dash-card" aria-label="오늘 일정" style={{ '--i': 0 } as CSSProperties}>
             <h2>오늘 일정</h2>
             <ul>
               {data.schedule.map((s) => (
@@ -55,7 +50,7 @@ export function DashboardTab({ refreshMs = 5 * 60_000 }: { refreshMs?: number })
               ))}
             </ul>
           </section>
-          <section className="dash-card" aria-label="지난밤 빌드">
+          <section className="dash-card" aria-label="지난밤 빌드" style={{ '--i': 1 } as CSSProperties}>
             <h2>지난밤 빌드</h2>
             <ul>
               {data.builds.map((b) => (
@@ -66,7 +61,7 @@ export function DashboardTab({ refreshMs = 5 * 60_000 }: { refreshMs?: number })
               ))}
             </ul>
           </section>
-          <section className="dash-card" aria-label="기록 요약">
+          <section className="dash-card" aria-label="기록 요약" style={{ '--i': 2 } as CSSProperties}>
             <h2>기록 요약</h2>
             <ul>
               <li>이번 주 기록 {data.records.count}개</li>

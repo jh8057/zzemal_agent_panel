@@ -7,7 +7,7 @@ An iPad "cockpit" for AI agents. A tablet on the desk shows what agents are doin
 ## What it does (planned MVP)
 
 - **Panel tab**: a grid of buttons defined in one config file. Each button calls an MCP tool through the panel server.
-- **Activity tab**: a live timeline of agent tool calls (SSE), status cards, and approve / reject cards for risky actions (human in the loop).
+- **Activity tab**: live agent sessions (SSE): a card per session saying whether it is working, needs you or is done, and a conversation feed (request → steps → answer), plus approve / reject cards for risky actions (human in the loop).
 - **Dashboard tab**: clock, today's schedule, last night's build results. The iPad falls back to this tab when nobody touches it.
 
 ## Architecture
@@ -46,7 +46,7 @@ The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.jso
 
 The server stores agent tool calls in SQLite (`data/panel.sqlite`, git-ignored; override with `PANEL_DB`) using Node's built-in `node:sqlite`, so Node 22.13 or newer is needed (Node prints an "experimental" warning for it; that is expected). `GET /api/events` lists recent calls and `GET /api/events/stream` is a Server-Sent Events stream: one `snapshot` (the 50 newest calls plus every call still running or waiting for approval, newest first), then an `event` each time a call starts or changes. Panel button presses are recorded too, as agent `panel`.
 
-The Activity tab shows status cards (running, waiting for approval, failed) and a live timeline (time, agent, tool, input summary, result or error, duration). In Phase 1 a fake generator adds a call every few seconds; fake approval requests are rejected after a minute so they do not pile up. Set `FAKE_EVENTS=0` to turn it off.
+The Activity tab groups rows into conversations. At the top, one card per recent session (or agent) shows its state (**작업 중** working, **확인 필요** needs you, **완료** done, **실패** failed, **대기** idle), the current request and what it is doing now. Below, a feed of turns: the request, the steps on a rail (plain-language description, one-line result, tool, duration; tap a step for the raw command), and the answer. Long messages are clamped until tapped; only the last 5 steps of a turn show until "이전 단계 더 보기". Steps still "running" after 30 minutes count as idle. In Phase 1 a fake generator adds a call every few seconds; fake approval requests are rejected after a minute so they do not pile up. Set `FAKE_EVENTS=0` to turn it off.
 
 ## Panel MCP server (for agents)
 
@@ -65,9 +65,17 @@ Approval cards on the Activity tab have **허용** / **거부** buttons (`POST /
 
 ## Claude Code activity (real data)
 
-Claude Code can send every tool call it makes to the Activity tab through its HTTP hooks. Copy the `hooks` block from [`docs/claude-hooks.example.json`](docs/claude-hooks.example.json) into `~/.claude/settings.json` (all projects) or a project's `.claude/settings.json`, and make `PANEL_MCP_TOKEN` (the same value as in the panel's `.env`) available in the shell that starts Claude Code, for example `export PANEL_MCP_TOKEN=...` in `~/.zshrc`. If Claude Code runs on another machine, use the panel's LAN address instead of `localhost`.
+Claude Code can send each session's requests, tool calls and answers to the Activity tab through its HTTP hooks. Copy the `hooks` block from [`docs/claude-hooks.example.json`](docs/claude-hooks.example.json) into `~/.claude/settings.json` (all projects) or a project's `.claude/settings.json`, and make `PANEL_MCP_TOKEN` (the same value as in the panel's `.env`) available in the shell that starts Claude Code, for example `export PANEL_MCP_TOKEN=...` in `~/.zshrc`. If Claude Code runs on another machine, use the panel's LAN address instead of `localhost`.
 
-The hooks POST to `POST /api/hooks/claude` (same bearer token as `/mcp`). `PreToolUse` adds a running row (agent `claude · <project folder>`, the tool name and a one-line summary such as the command or file path), `PostToolUse` / `PostToolUseFailure` finish it with a one-line result and the duration, and `Stop` / `SessionEnd` close rows that never finished (an interrupted or denied call). Full outputs and file contents are not stored. The panel always answers with an empty 200, so it only watches: it never blocks or changes a tool call, and if the panel is down Claude Code carries on. Calls to the panel's own `show_card` / `request_approval` are skipped because they already log themselves. Set `FAKE_EVENTS=0` so the fake generator does not mix with real calls.
+The hooks POST to `POST /api/hooks/claude` (same bearer token as `/mcp`). Rows carry the Claude Code `session_id`, so the iPad can group them:
+
+- `UserPromptSubmit` logs the request (kind `prompt`).
+- `PreToolUse` adds a running step (agent `claude · <project folder>`). Its text is Claude's own description of the step when there is one (shell commands, subagents) or a short phrase for file and search tools ("App.tsx 읽기"); the raw command or path is kept as `detail`.
+- `PostToolUse` / `PostToolUseFailure` finish it with a one-line result and the duration. A shell command that only exited non-zero ("Exit code 1", e.g. grep finding nothing) is a `warn`, not an error.
+- `Notification` logs "Claude needs you" (kind `notice`), which shows the session as **확인 필요**.
+- `Stop` logs Claude's last answer (kind `reply`): `last_assistant_message` when Claude Code sends it, otherwise the last main-thread message read from the tail of `transcript_path` (only `.jsonl` files under `~/.claude` are read). It and `SessionEnd` also close steps that never finished. Steps still running after 30 minutes are closed by a sweep every minute.
+
+Full tool outputs and file contents are not stored; requests and answers are kept up to 1500 characters. The panel always answers with an empty 200, so it only watches: it never blocks or changes a tool call, and if the panel is down Claude Code carries on. Calls to the panel's own `show_card` / `request_approval` are skipped because they already log themselves. Set `FAKE_EVENTS=0` so the fake generator does not mix with real calls.
 
 ## Dashboard
 

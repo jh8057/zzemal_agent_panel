@@ -7,6 +7,13 @@ import { PanelTab } from './PanelTab';
 import { ActivityTab } from './ActivityTab';
 import { DashboardTab } from './DashboardTab';
 import { AgentCards } from './AgentCards';
+import { useNow } from './useNow';
+
+const TAB_ICON: Record<TabId, string> = {
+  panel: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  activity: 'M3 12h4l3-8 4 16 3-8h4',
+  dashboard: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+};
 
 const SERVER_LABEL: Record<ServerState, string> = {
   checking: '서버 확인 중',
@@ -22,6 +29,9 @@ export function App({ idleMs = IDLE_MS }: { idleMs?: number }) {
   const server = useHealth();
   const activity = useActivity();
   const current = TABS.find((t) => t.id === tab)!;
+  const index = TABS.indexOf(current);
+  const now = useNow(10_000);
+  const waiting = activity.events.filter((e) => e.status === 'waiting_approval').length;
 
   // Any tab change, including an approval jump below, restarts the idle countdown.
   useIdle(idleMs, () => setTab('dashboard'), tab);
@@ -32,17 +42,31 @@ export function App({ idleMs = IDLE_MS }: { idleMs?: number }) {
   }, [activity.newApproval]);
 
   return (
-    <div className="app">
+    <div className={`app tab-${tab}`}>
+      <div className="atmosphere" aria-hidden="true" />
       <header className="topbar">
-        <span className="brand">Agent Panel</span>
-        <span className={`server server-${server}`} role="status">
-          {SERVER_LABEL[server]}
+        <span className="brand">
+          <span className="brand-mark" aria-hidden="true" />
+          Agent <em>Panel</em>
+        </span>
+        <span className="topbar-right">
+          <time className="topbar-clock" dateTime={now.toISOString()}>
+            {now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })}
+          </time>
+          <span className={`server server-${server}`} role="status">
+            {SERVER_LABEL[server]}
+          </span>
         </span>
       </header>
 
       <main className="content" aria-labelledby={`tab-${tab}`}>
-        <h1>{current.label}</h1>
-        <p className="hint">{current.hint}</p>
+        <div className="page-head" key={tab}>
+          <span className="eyebrow">
+            {String(index + 1).padStart(2, '0')} — {current.eyebrow}
+          </span>
+          <h1>{current.label}</h1>
+          <p className="hint">{current.hint}</p>
+        </div>
         {tab === 'panel' && <PanelTab />}
         {tab === 'activity' && <ActivityTab events={activity.events} state={activity.state} focusId={activity.newApproval} />}
         {tab === 'dashboard' && <DashboardTab />}
@@ -60,7 +84,15 @@ export function App({ idleMs = IDLE_MS }: { idleMs?: number }) {
             className={t.id === tab ? 'tab active' : 'tab'}
             onClick={() => setTab(t.id)}
           >
-            {t.label}
+            <svg className="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d={TAB_ICON[t.id]} />
+            </svg>
+            <span>{t.label}</span>
+            {t.id === 'activity' && waiting > 0 && (
+              <span className="tab-badge" aria-label={`승인 대기 ${waiting}`}>
+                {waiting}
+              </span>
+            )}
           </button>
         ))}
       </nav>

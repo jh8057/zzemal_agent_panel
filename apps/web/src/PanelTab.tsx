@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { fetchPanel, runAction, type PanelButton, type ResultCard } from './api';
 
 type Confirm = { button: PanelButton; message: string };
@@ -55,10 +55,15 @@ export function PanelTab() {
   return (
     <div className="panel">
       <div className="button-grid">
-        {load.buttons.map((b) => (
-          <button key={b.id} className="panel-button" disabled={busy !== null || confirm !== null} aria-busy={busy === b.id} onClick={() => press(b)}>
+        {load.buttons.map((b, i) => (
+          <button
+            key={b.id}
+            className={b.risky ? 'panel-button risky' : 'panel-button'}
+            style={{ '--i': i } as CSSProperties}
+            disabled={busy !== null || confirm !== null} aria-busy={busy === b.id} onClick={() => press(b)}>
             {b.icon && <span className="panel-icon" aria-hidden="true">{b.icon}</span>}
-            <span>{b.label}</span>
+            <span className="panel-label">{b.label}</span>
+            <span className="panel-tool" aria-hidden="true">{b.tool}</span>
           </button>
         ))}
       </div>

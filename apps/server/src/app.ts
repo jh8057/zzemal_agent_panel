@@ -29,6 +29,8 @@ export type AppOptions = {
   pingMs?: number;
   /** When set, `/mcp` and `/api/hooks/claude` require `Authorization: Bearer <token>`. */
   mcpToken?: string;
+  /** How often stale Claude steps are closed; 0 turns the timer off. */
+  sweepMs?: number;
 };
 
 export type ActionResult = { buttonId: string; tool: string; card: ResultCard; durationMs: number };
@@ -44,6 +46,8 @@ export function createApp(options: AppOptions = {}) {
   const approvals = new Approvals(events, now);
   const cards = new CardBus(now);
   const claudeHooks = new ClaudeHooks(events);
+  // Close Claude steps whose result never came, even while no hooks arrive.
+  if (options.sweepMs !== 0) setInterval(() => claudeHooks.sweep(), options.sweepMs ?? 60_000).unref?.();
   const authorized = (header: string | undefined) => !options.mcpToken || header === `Bearer ${options.mcpToken}`;
   const app = new Hono();
 
@@ -135,13 +139,13 @@ export function createApp(options: AppOptions = {}) {
     return res;
   });
 
-  // Claude Code HTTP hooks (PreToolUse, PostToolUse, PostToolUseFailure, Stop, SessionEnd): real tool calls on the
-  // Activity tab. An empty 200 tells Claude Code "no decision", so the panel only watches and never blocks a tool.
+  // Claude Code HTTP hooks (UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, Notification, Stop,
+  // SessionEnd): each session's requests, steps and answers on the Activity tab. An empty 200 tells Claude Code "no decision", so the panel only watches and never blocks a tool.
   app.post('/api/hooks/claude', async (c) => {
     if (!authorized(c.req.header('authorization'))) return c.json({ error: 'unauthorized' }, 401);
     const body = (await c.req.json().catch(() => undefined)) as HookInput | undefined;
     if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'bad_json' }, 400);
-    claudeHooks.handle(body);
+    await claudeHooks.handle(body);
     return c.body(null, 200);
   });
 
