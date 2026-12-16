@@ -65,7 +65,14 @@ export class ClaudeHooks {
   /** tool_use_id → open row. */
   private open = new Map<string, Open>();
 
-  constructor(private events: EventStore, private clock: () => number = Date.now) {}
+  constructor(private events: EventStore, private clock: () => number = Date.now) {
+    // After a restart the open map is empty, so rows left running by an earlier run can never finish: close them.
+    for (const e of events.listOpen(MAX_OPEN)) {
+      if (e.agent === 'claude' || e.agent.startsWith('claude · ')) {
+        events.update(e.id, { status: 'error', error: '패널이 다시 시작돼서 결과를 받지 못했어요' });
+      }
+    }
+  }
 
   handle(input: HookInput): void {
     const name = str(input.hook_event_name);

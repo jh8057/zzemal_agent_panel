@@ -53,6 +53,16 @@ describe('Claude Code hooks', () => {
     expect(other).toMatchObject({ status: 'running' });
   });
 
+  it('closes rows left running by an earlier run when it starts', () => {
+    const events = new EventStore(':memory:');
+    new ClaudeHooks(events).handle(pre('r'));
+    events.add({ agent: 'demo', tool: 'other', input: '' });
+    new ClaudeHooks(events);
+    const [other, orphan] = events.list();
+    expect(orphan).toMatchObject({ status: 'error' });
+    expect(other).toMatchObject({ status: 'running' });
+  });
+
   it("skips the panel's own MCP tools, which log themselves", () => {
     const events = new EventStore(':memory:');
     new ClaudeHooks(events).handle(pre('f', { tool_name: 'mcp__panel__show_card' }));
