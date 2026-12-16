@@ -40,8 +40,17 @@ export const dashboard = {
   records: { count: 12, topTag: '#작업', last: '어제 23:10' },
 };
 
+export const study = {
+  state: 'idle',
+  at: '2026-12-15T00:00:00Z',
+  runMs: 0,
+  todayMs: 45 * 60_000,
+  week: ['09', '10', '11', '12', '13', '14', '15'].map((d, i) => ({ date: `2026-12-${d}`, ms: i * 10 * 60_000 })),
+  ai: { todayMs: 90 * 60_000, sessions: 2 },
+};
+
 /** fetch mock that answers the panel's API routes with fake data. */
 export const apiFetch = async (url: string) => {
-  const body = url === '/api/panel' ? { buttons: [] } : url === '/api/dashboard' ? dashboard : { ok: true };
+  const body = url === '/api/panel' ? { buttons: [] } : url === '/api/dashboard' ? dashboard : url.startsWith('/api/study') ? study : { ok: true };
   return new Response(JSON.stringify(body), { status: 200 });
 };

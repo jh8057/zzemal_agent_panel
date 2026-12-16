@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { DEFAULT_TAB, TABS, type TabId } from './tabs';
 import { useHealth, type ServerState } from './useHealth';
 import { useActivity } from './useActivity';
+import { useStudy } from './useStudy';
 import { useIdle } from './useIdle';
 import { PanelTab } from './PanelTab';
 import { ActivityTab } from './ActivityTab';
@@ -30,6 +31,7 @@ export function App({ idleMs = IDLE_MS }: { idleMs?: number }) {
   const [tab, setTab] = useState<TabId>(DEFAULT_TAB);
   const server = useHealth();
   const activity = useActivity();
+  const study = useStudy();
   const current = TABS.find((t) => t.id === tab)!;
   const index = TABS.indexOf(current);
   const now = useNow(10_000);
@@ -70,10 +72,10 @@ export function App({ idleMs = IDLE_MS }: { idleMs?: number }) {
           <h1>{current.label}</h1>
           <p className="hint">{current.hint}</p>
         </div>
-        {tab === 'panel' && <PanelTab />}
+        {tab === 'panel' && <PanelTab study={study} />}
         {tab === 'activity' && <ActivityTab events={activity.events} state={activity.state} focusId={activity.newApproval} />}
         {tab === 'trackpad' && <TrackpadTab />}
-        {tab === 'dashboard' && <DashboardTab />}
+        {tab === 'dashboard' && <DashboardTab study={study} />}
       </main>
 
       <AgentCards cards={activity.cards} dismiss={activity.dismissCard} />

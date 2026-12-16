@@ -1,11 +1,13 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { fetchPanel, runAction, type PanelButton, type ResultCard } from './api';
+import { StudyCard } from './StudyCard';
+import type { LiveStudy } from './useStudy';
 
 type Confirm = { button: PanelButton; message: string };
 
 type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; buttons: PanelButton[] };
 
-export function PanelTab() {
+export function PanelTab({ study = null }: { study?: LiveStudy | null } = {}) {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [busy, setBusy] = useState<string | null>(null);
   const [card, setCard] = useState<ResultCard | null>(null);
@@ -54,6 +56,7 @@ export function PanelTab() {
 
   return (
     <div className="panel">
+      <StudyCard study={study} />
       <div className="button-grid">
         {load.buttons.map((b, i) => (
           <button

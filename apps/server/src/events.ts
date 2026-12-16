@@ -154,6 +154,14 @@ export class EventStore {
     ).map(toEvent);
   }
 
+  /**
+   * Every event that started at or after `fromIso` (ISO strings sort by time), oldest first.
+   * No limit: it feeds daily totals, which must not stop counting on a busy day.
+   */
+  since(fromIso: string): ActivityEvent[] {
+    return (this.db.prepare('SELECT * FROM events WHERE time >= ? ORDER BY time ASC').all(fromIso) as Row[]).map(toEvent);
+  }
+
   /** What a new client needs: the `limit` newest calls plus every open call, newest first. */
   snapshot(limit = 50): ActivityEvent[] {
     const recent = this.list(limit);

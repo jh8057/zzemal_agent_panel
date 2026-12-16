@@ -73,3 +73,30 @@ export async function decideApproval(id: number, decision: 'allow' | 'reject'): 
   });
   if (!res.ok) throw new Error(res.status === 404 ? '이미 처리된 요청이에요' : `처리하지 못했어요 (${res.status})`);
 }
+
+export type StudyState = 'idle' | 'running' | 'paused';
+export type StudySummary = {
+  state: StudyState;
+  at: string;
+  runMs: number;
+  todayMs: number;
+  week: { date: string; ms: number }[];
+  ai: { todayMs: number; sessions: number };
+};
+export type StudyAction = 'start' | 'pause' | 'stop';
+
+const parseStudy = async (res: Response): Promise<StudySummary> => {
+  const body = (await res.json().catch(() => null)) as StudySummary | null;
+  if (!res.ok || !body || typeof body.state !== 'string' || !Array.isArray(body.week)) {
+    throw new Error(`순공 타이머를 못 불러왔어요 (${res.status})`);
+  }
+  return body;
+};
+
+export async function fetchStudy(): Promise<StudySummary> {
+  return parseStudy(await fetch('/api/study'));
+}
+
+export async function studyAction(action: StudyAction): Promise<StudySummary> {
+  return parseStudy(await fetch(`/api/study/${action}`, { method: 'POST' }));
+}
