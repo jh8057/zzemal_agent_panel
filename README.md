@@ -63,6 +63,12 @@ claude mcp add --transport http panel http://<panel>:8787/mcp --header "Authoriz
 
 Approval cards on the Activity tab have **허용** / **거부** buttons (`POST /api/approvals/:id` with `{ "decision": "allow" | "reject" }`), for agent requests and for the fake ones alike.
 
+## Claude Code activity (real data)
+
+Claude Code can send every tool call it makes to the Activity tab through its HTTP hooks. Copy the `hooks` block from [`docs/claude-hooks.example.json`](docs/claude-hooks.example.json) into `~/.claude/settings.json` (all projects) or a project's `.claude/settings.json`, and make `PANEL_MCP_TOKEN` (the same value as in the panel's `.env`) available in the shell that starts Claude Code, for example `export PANEL_MCP_TOKEN=...` in `~/.zshrc`. If Claude Code runs on another machine, use the panel's LAN address instead of `localhost`.
+
+The hooks POST to `POST /api/hooks/claude` (same bearer token as `/mcp`). `PreToolUse` adds a running row (agent `claude · <project folder>`, the tool name and a one-line summary such as the command or file path), `PostToolUse` / `PostToolUseFailure` finish it with a one-line result and the duration, and `Stop` / `SessionEnd` close rows that never finished (an interrupted or denied call). Full outputs and file contents are not stored. The panel always answers with an empty 200, so it only watches: it never blocks or changes a tool call, and if the panel is down Claude Code carries on. Calls to the panel's own `show_card` / `request_approval` are skipped because they already log themselves. Set `FAKE_EVENTS=0` so the fake generator does not mix with real calls.
+
 ## Dashboard
 
 The Dashboard tab shows a large clock and date (the iPad's own time zone), today's schedule, last night's build results and a records summary, from `GET /api/dashboard` (fake data in Phase 1, refreshed every 5 minutes). After 3 minutes without a touch the panel returns to this tab. When a new approval request arrives over the live stream, the panel jumps to the Activity tab and highlights that request, whatever tab is open; requests already waiting when the iPad connects do not pull the screen away.

@@ -1,0 +1,72 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://localhost:8787/api/hooks/claude",
+            "timeout": 5,
+            "headers": { "Authorization": "Bearer $PANEL_MCP_TOKEN" },
+            "allowedEnvVars": ["PANEL_MCP_TOKEN"]
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://localhost:8787/api/hooks/claude",
+            "timeout": 5,
+            "headers": { "Authorization": "Bearer $PANEL_MCP_TOKEN" },
+            "allowedEnvVars": ["PANEL_MCP_TOKEN"]
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://localhost:8787/api/hooks/claude",
+            "timeout": 5,
+            "headers": { "Authorization": "Bearer $PANEL_MCP_TOKEN" },
+            "allowedEnvVars": ["PANEL_MCP_TOKEN"]
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://localhost:8787/api/hooks/claude",
+            "timeout": 5,
+            "headers": { "Authorization": "Bearer $PANEL_MCP_TOKEN" },
+            "allowedEnvVars": ["PANEL_MCP_TOKEN"]
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://localhost:8787/api/hooks/claude",
+            "timeout": 1,
+            "headers": { "Authorization": "Bearer $PANEL_MCP_TOKEN" },
+            "allowedEnvVars": ["PANEL_MCP_TOKEN"]
+          }
+        ]
+      }
+    ]
+  }
+}
