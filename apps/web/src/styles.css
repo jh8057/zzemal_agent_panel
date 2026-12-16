@@ -883,3 +883,72 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ───────── Trackpad ───────── */
+
+.trackpad { display: grid; gap: 12px; padding-bottom: 110px; }
+.trackpad-top { display: flex; gap: 16px; align-items: center; }
+.trackpad-top .trackpad-note { flex: 1; }
+.trackpad-state { margin: 0; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.trackpad-state::before { content: '●'; margin-right: 6px; }
+.trackpad-state.state-open::before { color: var(--lime); }
+.trackpad-state.state-closed::before { color: var(--coral); }
+.trackpad-note { margin: 0; color: var(--muted); font-size: 14px; }
+
+.screen-preview {
+  position: relative;
+  width: 128px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--glass);
+}
+.screen-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--lime);
+  box-shadow: 0 0 12px var(--lime);
+}
+
+.pad {
+  display: grid;
+  place-items: end center;
+  height: 38vh;
+  min-height: 220px;
+  padding: 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--glass-2);
+  touch-action: none;
+}
+.pad-hint { color: var(--faint); font-size: 14px; pointer-events: none; }
+
+.type-row { display: flex; gap: 12px; }
+.type-row input {
+  flex: 1;
+  min-height: 52px;
+  padding: 0 18px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--glass);
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.type-row button, .key-row button {
+  min-height: 52px;
+  padding: 0 20px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--glass-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+}
+.type-row button:disabled { opacity: 0.4; }
+.key-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.key-row button:active { background: var(--lime-dim); }

@@ -1,4 +1,6 @@
 import { serve } from '@hono/node-server';
+import type { Server } from 'node:http';
+import { attachTrackpad, FakeInputReceiver } from './trackpad.js';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { relative } from 'node:path';
@@ -41,6 +43,9 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   });
 }
 
-serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, (info) => {
+const server = serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, (info) => {
   console.log(`Panel server on http://localhost:${info.port}${webRoot ? '' : ' (API only: build apps/web to serve the UI)'}`);
 });
+
+// Trackpad tab: the iPad as mouse and keyboard. Phase 1 receiver is fake (moves a virtual pointer only).
+attachTrackpad(server as unknown as Server, new FakeInputReceiver());

@@ -1,0 +1,101 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
+import { attachTrackpad, FakeInputReceiver, parseInput, TRACKPAD_PATH } from './trackpad.js';
+
+describe('parseInput', () => {
+  it('accepts the known messages and clamps deltas', () => {
+    expect(parseInput({ t: 'move', dx: 3.6, dy: -2 })).toEqual({ t: 'move', dx: 4, dy: -2 });
+    expect(parseInput({ t: 'move', dx: 9999, dy: -9999 })).toEqual({ t: 'move', dx: 400, dy: -400 });
+    expect(parseInput({ t: 'scroll', dx: 0, dy: 12 })).toEqual({ t: 'scroll', dx: 0, dy: 12 });
+    expect(parseInput({ t: 'click', button: 'right' })).toEqual({ t: 'click', button: 'right' });
+    expect(parseInput({ t: 'text', text: '안녕 hello' })).toEqual({ t: 'text', text: '안녕 hello' });
+    expect(parseInput({ t: 'key', key: 'enter' })).toEqual({ t: 'key', key: 'enter' });
+    expect(parseInput({ t: 'shortcut', combo: 'cmd+c' })).toEqual({ t: 'shortcut', combo: 'cmd+c' });
+  });
+
+  it('rejects anything else', () => {
+    for (const bad of [
+      null,
+      'move',
+      { t: 'move', dx: 'a', dy: 1 },
+      { t: 'move', dx: Infinity, dy: 1 },
+      { t: 'click', button: 'middle' },
+      { t: 'text', text: '' },
+      { t: 'text', text: 'x'.repeat(201) },
+      { t: 'text', text: 'rm -rf /\n' },
+      { t: 'key', key: 'f12' },
+      { t: 'shortcut', combo: 'cmd+q' },
+      { t: 'shell', cmd: 'ls' },
+    ]) {
+      expect(parseInput(bad)).toBeNull();
+    }
+  });
+});
+
+describe('FakeInputReceiver', () => {
+  it('moves a virtual pointer within the screen and keeps a short log', () => {
+    const r = new FakeInputReceiver(100, 50, 3);
+    expect(r.pointer()).toEqual({ x: 50, y: 25, width: 100, height: 50 });
+    r.handle({ t: 'move', dx: 400, dy: -400 });
+    expect(r.pointer()).toMatchObject({ x: 99, y: 0 });
+    r.handle({ t: 'click', button: 'left' });
+    r.handle({ t: 'text', text: 'a' });
+    r.handle({ t: 'key', key: 'enter' });
+    expect(r.log.map((e) => e.t)).toEqual(['click', 'text', 'key']);
+  });
+});
+
+describe('trackpad WebSocket', () => {
+  let server: Server;
+  afterEach(() => new Promise<void>((done) => server.close(() => done())));
+
+  const start = async (receiver: FakeInputReceiver) => {
+    server = createServer((_, res) => res.end('ok'));
+    attachTrackpad(server, receiver);
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    return `ws://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  };
+
+  /** Opens a socket and collects replies. */
+  const open = (url: string, origin?: string) =>
+    new Promise<{ ws: WebSocket; replies: unknown[]; next: () => Promise<unknown> }>((resolve, reject) => {
+      const ws = new WebSocket(url, origin ? { origin } : {});
+      const replies: unknown[] = [];
+      const waiters: ((m: unknown) => void)[] = [];
+      ws.on('message', (d) => {
+        const m = JSON.parse(String(d));
+        const w = waiters.shift();
+        if (w) w(m);
+        else replies.push(m);
+      });
+      const next = () => (replies.length ? Promise.resolve(replies.shift()) : new Promise((r) => waiters.push(r)));
+      ws.on('open', () => resolve({ ws, replies, next }));
+      ws.on('error', reject);
+    });
+
+  it('applies input and answers with the pointer', async () => {
+    const receiver = new FakeInputReceiver(1440, 900);
+    const base = await start(receiver);
+    const { ws, next } = await open(`${base}${TRACKPAD_PATH}`);
+    expect(await next()).toEqual({ t: 'pointer', x: 720, y: 450, width: 1440, height: 900 });
+    ws.send(JSON.stringify({ t: 'move', dx: 10, dy: -5 }));
+    expect(await next()).toMatchObject({ t: 'pointer', x: 730, y: 445 });
+    ws.send(JSON.stringify({ t: 'shortcut', combo: 'cmd+q' }));
+    expect(await next()).toEqual({ t: 'error', error: 'bad_input' });
+    ws.send('not json');
+    expect(await next()).toEqual({ t: 'error', error: 'bad_input' });
+    expect(receiver.log).toEqual([{ t: 'move', dx: 10, dy: -5 }]);
+    ws.close();
+  });
+
+  it('refuses pages from other sites and other paths', async () => {
+    const base = await start(new FakeInputReceiver());
+    await expect(open(`${base}${TRACKPAD_PATH}`, 'http://evil.example')).rejects.toThrow(/403/);
+    const port = new URL(base).port;
+    const same = await open(`${base}${TRACKPAD_PATH}`, `http://127.0.0.1:${port}`);
+    same.ws.close();
+    await expect(open(`${base}/api/other`)).rejects.toThrow(/404/);
+  });
+});
