@@ -2,9 +2,11 @@ import { serve } from '@hono/node-server';
 import type { Server } from 'node:http';
 import { attachTrackpad, FakeInputReceiver } from './trackpad.js';
 import { StudyStore } from './study.js';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { relative } from 'node:path';
+import { join, relative } from 'node:path';
+import { seedDemo } from './demo.js';
 import { createApp } from './app.js';
 import { loadRootEnv } from './env.js';
 import { loadPanelConfig } from './panel.js';
@@ -22,11 +24,16 @@ const webRoot = existsSync(webDist) ? relative(process.cwd(), webDist) || '.' : 
 // Buttons for the Panel tab: panel.config.json at the repo root.
 const panel = loadPanelConfig(fileURLToPath(new URL('../../../panel.config.json', import.meta.url)));
 
+// `npm run demo`: a fresh database in a temp folder, filled with made-up data, fake activity always on.
+const demo = process.argv.includes('--demo');
+
 // Activity events in SQLite (data/ is git-ignored).
-const dbPath = process.env.PANEL_DB ?? fileURLToPath(new URL('../../../data/panel.sqlite', import.meta.url));
+const dbPath = demo
+  ? join(mkdtempSync(join(tmpdir(), 'panel-demo-')), 'panel.sqlite')
+  : (process.env.PANEL_DB ?? fileURLToPath(new URL('../../../data/panel.sqlite', import.meta.url)));
 const events = new EventStore(dbPath);
 // Phase 1: fake agent activity unless FAKE_EVENTS=0.
-if (process.env.FAKE_EVENTS !== '0') startFakeEvents(events);
+if (demo || process.env.FAKE_EVENTS !== '0') startFakeEvents(events);
 
 // MCP servers for the buttons (connected on first use).
 const mcp = new McpHub(panel.servers);
@@ -37,6 +44,10 @@ if (!mcpToken) console.warn('PANEL_MCP_TOKEN is not set: /mcp accepts any caller
 
 // 순공 timer, in the same SQLite file.
 const study = new StudyStore(dbPath);
+if (demo) {
+  seedDemo(events, study);
+  console.log(`Demo mode: made-up data in ${dbPath}; nothing is written to data/.`);
+}
 
 const app = createApp({ webRoot, panel, events, mcp, mcpToken, study });
 
