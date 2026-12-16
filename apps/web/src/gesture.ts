@@ -21,6 +21,8 @@ export class Gesture {
   private startedAt = 0;
   private travel = 0;
   private fingers = 0;
+  /** Sub-pixel leftovers, carried to the next event so slow moves and scrolls are neither lost nor doubled. */
+  private rest = { mx: 0, my: 0, sx: 0, sy: 0 };
 
   constructor(private speed = 1.6, private scrollSpeed = 1) {}
 
@@ -29,6 +31,7 @@ export class Gesture {
       this.startedAt = time;
       this.travel = 0;
       this.fingers = 0;
+      this.rest = { mx: 0, my: 0, sx: 0, sy: 0 };
     }
     this.touches.set(id, { x, y });
     this.fingers = Math.max(this.fingers, this.touches.size);
@@ -43,12 +46,26 @@ export class Gesture {
     this.touches.set(id, { x, y });
     this.travel += Math.hypot(dx, dy);
     if (dx === 0 && dy === 0) return [];
-    if (this.touches.size === 1) return [{ t: 'move', dx: Math.round(dx * this.speed), dy: Math.round(dy * this.speed) }];
+    if (this.touches.size === 1) {
+      const out = this.take('mx', 'my', dx * this.speed, dy * this.speed);
+      return out ? [{ t: 'move', ...out }] : [];
+    }
     // Two fingers: each finger reports its own move, so halve to scroll by the average.
     if (this.touches.size === 2) {
-      return [{ t: 'scroll', dx: Math.round((dx / 2) * this.scrollSpeed), dy: Math.round((dy / 2) * this.scrollSpeed) }];
+      const out = this.take('sx', 'sy', (dx / 2) * this.scrollSpeed, (dy / 2) * this.scrollSpeed);
+      return out ? [{ t: 'scroll', ...out }] : [];
     }
     return [];
+  }
+
+  /** Adds to the leftovers and takes the whole pixels, or null when there are none yet. */
+  private take(kx: 'mx' | 'sx', ky: 'my' | 'sy', dx: number, dy: number) {
+    const x = this.rest[kx] + dx;
+    const y = this.rest[ky] + dy;
+    const out = { dx: Math.trunc(x), dy: Math.trunc(y) };
+    this.rest[kx] = x - out.dx;
+    this.rest[ky] = y - out.dy;
+    return out.dx === 0 && out.dy === 0 ? null : out;
   }
 
   up(id: number, time: number): TrackpadInput[] {
