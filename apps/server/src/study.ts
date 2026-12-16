@@ -76,6 +76,14 @@ export class StudyStore {
     return this.state();
   }
 
+  /** Adds a finished run (one segment), e.g. for the demo's past week. */
+  record(start: Date, end: Date) {
+    const run = Number(
+      this.db.prepare('INSERT INTO study_runs (started, stopped) VALUES (?, ?)').run(start.toISOString(), end.toISOString()).lastInsertRowid,
+    );
+    this.db.prepare('INSERT INTO study_segments (run, start, "end") VALUES (?, ?, ?)').run(run, start.toISOString(), end.toISOString());
+  }
+
   summary(events: ActivityEvent[] = []): StudySummary {
     const now = this.now();
     const t = now.getTime();

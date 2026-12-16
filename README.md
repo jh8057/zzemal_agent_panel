@@ -4,11 +4,29 @@ An iPad "cockpit" for AI agents. A tablet on the desk shows what agents are doin
 
 > Status: early. Built step by step from [BACKLOG.md](BACKLOG.md).
 
+## Try the demo
+
+```bash
+npm install
+npm run demo   # builds, then serves the panel on http://localhost:8787 with made-up data
+```
+
+Demo mode uses a fresh database in a temp folder (nothing is written to `data/`), fills it with a week of 순공 time and two finished AI sessions, and keeps fake agent activity running. Open it on the iPad at `http://<mac-mini-lan-address>:8787`, or in any browser.
+
+| Panel | Activity |
+| --- | --- |
+| ![Panel tab: 순공 timer and buttons](docs/screenshots/panel.jpg) | ![Activity tab: live sessions](docs/screenshots/activity.jpg) |
+| **Trackpad** | **Dashboard** |
+| ![Trackpad tab](docs/screenshots/trackpad.jpg) | ![Dashboard tab: clock and study strip](docs/screenshots/dashboard.jpg) |
+
+Screenshots come from `node scripts/screenshots.mjs` against a running demo (needs Playwright). Everything in them is fake data.
+
 ## What it does (planned MVP)
 
-- **Panel tab**: a grid of buttons defined in one config file. Each button calls an MCP tool through the panel server.
+- **Panel tab**: a 순공 timer, then a grid of buttons defined in one config file. Each button calls an MCP tool through the panel server.
 - **Activity tab**: live agent sessions (SSE): a card per session saying whether it is working, needs you or is done, and a conversation feed (request → steps → answer), plus approve / reject cards for risky actions (human in the loop).
-- **Dashboard tab**: clock, today's schedule, last night's build results. The iPad falls back to this tab when nobody touches it.
+- **Trackpad tab**: the iPad as a mouse and keyboard for the Mac (fake receiver in Phase 1).
+- **Dashboard tab**: clock, today's 순공 and AI session time, today's schedule, last night's build results. The iPad falls back to this tab when nobody touches it.
 
 ## Architecture
 
@@ -97,6 +115,8 @@ The Dashboard tab shows a large centred clock (a greeting by time of day, a bar 
 
 Machine-specific values (port, LAN address, pairing code) live in `.env` at the repo root, which is git-ignored and loaded when the server starts (variables already set in the shell win). See `.env.example`. Never commit real values.
 
+What the panel may run, who may ask it, and the open gaps (pairing comes in Phase 2) are in [docs/SECURITY.md](docs/SECURITY.md).
+
 ## Development
 
 ```bash
@@ -105,6 +125,7 @@ npm run dev:server   # terminal 1: API on :8787
 npm run dev:web      # terminal 2: UI on :5173, proxies /api to :8787
 npm test
 npm run build && npm start   # one server on :8787 serves the API and the built iPad UI
+npm run demo                 # the same, with a throwaway database full of made-up data
 ```
 
 On the iPad: open `http://<mac-mini-lan-address>:8787` in Safari, then Share → Add to Home Screen. Regenerate icons with `node scripts/make-icons.mjs`.

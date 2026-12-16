@@ -14,6 +14,7 @@
     "dev:web": "npm run dev -w apps/web",
     "build": "npm run build -w apps/web && npm run build -w apps/server",
     "start": "npm run start -w apps/server",
+    "demo": "npm run build && npm run demo -w apps/server",
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present"
   }
