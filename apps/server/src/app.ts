@@ -8,6 +8,7 @@ import { McpHub } from './mcp.js';
 import { Approvals } from './approvals.js';
 import { CardBus } from './cards.js';
 import { createPanelMcpServer } from './panelMcp.js';
+import { ClaudeHooks, type HookInput } from './claudeHooks.js';
 import { isRiskyInConfig, splitTool, type PanelConfig } from './panel.js';
 
 /** Result card shown on the iPad after a button runs. */
@@ -26,7 +27,7 @@ export type AppOptions = {
   events?: EventStore;
   /** SSE keep-alive interval. */
   pingMs?: number;
-  /** When set, `/mcp` requires `Authorization: Bearer <token>`. */
+  /** When set, `/mcp` and `/api/hooks/claude` require `Authorization: Bearer <token>`. */
   mcpToken?: string;
 };
 
@@ -42,6 +43,8 @@ export function createApp(options: AppOptions = {}) {
   const pingMs = options.pingMs ?? 25_000;
   const approvals = new Approvals(events, now);
   const cards = new CardBus(now);
+  const claudeHooks = new ClaudeHooks(events);
+  const authorized = (header: string | undefined) => !options.mcpToken || header === `Bearer ${options.mcpToken}`;
   const app = new Hono();
 
   app.get('/api/health', (c) =>
@@ -122,9 +125,7 @@ export function createApp(options: AppOptions = {}) {
 
   // The panel's own MCP server (Streamable HTTP, stateless): agents call show_card and request_approval here.
   app.all('/mcp', async (c) => {
-    if (options.mcpToken && c.req.header('authorization') !== `Bearer ${options.mcpToken}`) {
-      return c.json({ error: 'unauthorized' }, 401);
-    }
+    if (!authorized(c.req.header('authorization'))) return c.json({ error: 'unauthorized' }, 401);
     const server = createPanelMcpServer({ events, approvals, cards });
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     await server.connect(transport);
@@ -132,6 +133,16 @@ export function createApp(options: AppOptions = {}) {
     // Stateless: drop this server once the response (which may stream while waiting for approval) is done.
     c.req.raw.signal.addEventListener('abort', () => void server.close(), { once: true });
     return res;
+  });
+
+  // Claude Code HTTP hooks (PreToolUse, PostToolUse, PostToolUseFailure, Stop, SessionEnd): real tool calls on the
+  // Activity tab. An empty 200 tells Claude Code "no decision", so the panel only watches and never blocks a tool.
+  app.post('/api/hooks/claude', async (c) => {
+    if (!authorized(c.req.header('authorization'))) return c.json({ error: 'unauthorized' }, 401);
+    const body = (await c.req.json().catch(() => undefined)) as HookInput | undefined;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'bad_json' }, 400);
+    claudeHooks.handle(body);
+    return c.body(null, 200);
   });
 
   app.get('/api/events', (c) => c.json({ events: events.list(Number(c.req.query('limit') ?? 50)) }));
