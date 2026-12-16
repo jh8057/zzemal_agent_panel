@@ -1,0 +1,89 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { StudyCard, StudyStrip } from './StudyCard';
+import { clock, duration, useStudy } from './useStudy';
+import { study as idle } from './test-utils';
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+function Harness() {
+  const s = useStudy();
+  return (
+    <>
+      <StudyCard study={s} />
+      <StudyStrip study={s} />
+    </>
+  );
+}
+
+describe('study mate', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('formats times', () => {
+    expect(clock(0)).toBe('0:00:00');
+    expect(clock(3723_000)).toBe('1:02:03');
+    expect(duration(59_000)).toBe('0분');
+    expect(duration(125 * 60_000)).toBe('2시간 5분');
+  });
+
+  it('starts, pauses and stops through the server', async () => {
+    const posts: string[] = [];
+    let state = idle;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        posts.push(url);
+        const action = url.split('/').pop();
+        state = { ...state, state: action === 'start' ? 'running' : action === 'pause' ? 'paused' : 'idle', runMs: action === 'stop' ? 0 : 5 * 60_000 };
+      }
+      return json(state);
+    }));
+    render(<Harness />);
+    const card = await screen.findByRole('region', { name: '순공 타이머' });
+    expect(card).toHaveTextContent('0:00:00');
+    expect(card).toHaveTextContent('오늘 순공 45분');
+    expect(card).toHaveTextContent('AI 세션 1시간 30분');
+    expect(screen.queryByRole('button', { name: '정지' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: '시작' }));
+    expect(await screen.findByRole('button', { name: '일시정지' })).toBeInTheDocument();
+    expect(card).toHaveClass('study-running');
+    await userEvent.click(screen.getByRole('button', { name: '일시정지' }));
+    expect(await screen.findByRole('button', { name: '계속' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '정지' }));
+    expect(await screen.findByRole('button', { name: '시작' })).toBeInTheDocument();
+    expect(posts).toEqual(['/api/study/start', '/api/study/pause', '/api/study/stop']);
+  });
+
+  it('keeps counting on the iPad while running', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal('fetch', vi.fn(async () => json({ ...idle, state: 'running', runMs: 59_000 })));
+    render(<Harness />);
+    const card = await screen.findByRole('region', { name: '순공 타이머' });
+    expect(card).toHaveTextContent('0:00:59');
+    await act(async () => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(card).toHaveTextContent(/0:01:0[2-3]/);
+    expect(screen.getByRole('region', { name: '스터디 메이트' })).toHaveTextContent('순공 중');
+  });
+
+  it('shows the dashboard strip with AI time and seven day bars', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(idle)));
+    render(<Harness />);
+    const strip = await screen.findByRole('region', { name: '스터디 메이트' });
+    expect(strip).toHaveTextContent('오늘 순공45분');
+    expect(strip).toHaveTextContent('AI 세션1시간 30분2회');
+    expect(screen.getAllByRole('listitem')).toHaveLength(7);
+  });
+
+  it('shows an error when the timer cannot load', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ nope: true }, 500)));
+    render(<Harness />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('순공 타이머를 못 불러왔어요 (500)');
+  });
+});

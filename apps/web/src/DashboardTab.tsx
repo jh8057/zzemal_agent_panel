@@ -1,6 +1,8 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { fetchDashboard, type Dashboard } from './api';
 import { useNow } from './useNow';
+import { StudyStrip } from './StudyCard';
+import type { LiveStudy } from './useStudy';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const date = (d: Date) => d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
@@ -13,7 +15,7 @@ export function greeting(hour: number) {
   return '편안한 밤이에요';
 }
 
-export function DashboardTab({ refreshMs = 5 * 60_000 }: { refreshMs?: number }) {
+export function DashboardTab({ refreshMs = 5 * 60_000, study = null }: { refreshMs?: number; study?: LiveStudy | null }) {
   const now = useNow();
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +52,7 @@ export function DashboardTab({ refreshMs = 5 * 60_000 }: { refreshMs?: number })
         </span>
         <span className="clock-date">{date(now)}</span>
       </section>
+      <StudyStrip study={study} />
       {error && !data && <p className="placeholder error">{error}</p>}
       {data && (
         <div className="dash-grid">

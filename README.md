@@ -83,6 +83,12 @@ The Trackpad tab turns the iPad into a mouse and keyboard for the Mac: one finge
 
 Input goes over a WebSocket at `/api/trackpad`, opened only while the tab is on screen. The server accepts only those message types, with pointer moves clamped and text limited to 200 printable characters; it refuses connections from pages on other sites. In Phase 1 the receiver is fake: it moves a virtual pointer, shown in the small preview on the tab, and nothing happens on the Mac. Real pointer and key input needs the Mac mini and macOS Accessibility permission (Phase 2), behind the pairing code.
 
+## Study mate (순공 timer)
+
+The Panel tab starts with a 순공 timer: 시작 starts a study run, 일시정지 pauses it (paused time does not count), 계속 resumes, 정지 ends the run. The large clock shows the current run; under it are today's total study time and today's AI session time. Runs are stored in SQLite (`study_runs`, `study_segments` in the panel database), so a restart of the server keeps them, and the clock keeps ticking on the iPad between refreshes.
+
+AI session time is worked out from activity events: for each session (or each agent when an event has no session id), from the first to the last event, split wherever nothing happened for more than 10 minutes. Panel button presses are left out. The Dashboard shows a strip under the clock with today's 순공 (or the running clock), today's AI session time and count, and the last 7 days as small bars. API: `GET /api/study`, `POST /api/study/start|pause|stop`; "today" is the server's local day.
+
 ## Dashboard
 
 The Dashboard tab shows a large centred clock (a greeting by time of day, a bar that fills each minute) and the date (the iPad's own time zone), today's schedule, last night's build results and a records summary, from `GET /api/dashboard` (fake data in Phase 1, refreshed every 5 minutes). After 3 minutes without a touch the panel returns to this tab. When a new approval request arrives over the live stream, the panel jumps to the Activity tab and highlights that request, whatever tab is open; requests already waiting when the iPad connects do not pull the screen away.

@@ -1,0 +1,73 @@
+import type { LiveStudy } from './useStudy';
+import { clock, duration } from './useStudy';
+
+const STATE_LABEL = { idle: '대기', running: '순공 중', paused: '일시정지' } as const;
+
+/** Start/pause/stop for the 순공 timer, with the current run and today's total. */
+export function StudyCard({ study }: { study: LiveStudy | null }) {
+  if (!study) return null;
+  const { state, busy } = study;
+  return (
+    <section className={`study-card study-${state}`} aria-label="순공 타이머">
+      <div className="study-head">
+        <h2>순공 타이머</h2>
+        <span className="study-state">{STATE_LABEL[state]}</span>
+      </div>
+      <p className="study-clock" aria-live="off">{clock(study.runMs)}</p>
+      <p className="study-today">
+        오늘 순공 <strong>{duration(study.todayMs)}</strong> · AI 세션 <strong>{duration(study.ai.todayMs)}</strong>
+      </p>
+      <div className="study-actions">
+        {state !== 'running' && (
+          <button className="study-start" disabled={busy} onClick={() => void study.act('start')}>
+            {state === 'paused' ? '계속' : '시작'}
+          </button>
+        )}
+        {state === 'running' && (
+          <button className="study-pause" disabled={busy} onClick={() => void study.act('pause')}>
+            일시정지
+          </button>
+        )}
+        {state !== 'idle' && (
+          <button className="study-stop" disabled={busy} onClick={() => void study.act('stop')}>
+            정지
+          </button>
+        )}
+      </div>
+      {study.error && <p className="study-error" role="alert">{study.error}</p>}
+    </section>
+  );
+}
+
+const DAY_LABEL = ['일', '월', '화', '수', '목', '금', '토'];
+
+/** Dashboard strip: today's 순공 and AI session time, with the last 7 days as small bars. */
+export function StudyStrip({ study }: { study: LiveStudy | null }) {
+  if (!study || study.week.length === 0) return null;
+  const max = Math.max(...study.week.map((d) => d.ms), 60 * 60_000);
+  return (
+    <section className={`study-strip study-${study.state}`} aria-label="스터디 메이트">
+      <div className="strip-stat">
+        <span className="strip-label">{study.state === 'running' ? '순공 중' : '오늘 순공'}</span>
+        <strong>{study.state === 'running' ? clock(study.runMs) : duration(study.todayMs)}</strong>
+        {study.state === 'running' && <span className="strip-sub">오늘 {duration(study.todayMs)}</span>}
+      </div>
+      <div className="strip-stat">
+        <span className="strip-label">AI 세션</span>
+        <strong>{duration(study.ai.todayMs)}</strong>
+        <span className="strip-sub">{study.ai.sessions}회</span>
+      </div>
+      <ol className="week-bars" aria-label="최근 7일 순공">
+        {study.week.map((d, i) => {
+          const day = DAY_LABEL[new Date(`${d.date}T00:00:00`).getDay()];
+          return (
+            <li key={d.date} className={i === study.week.length - 1 ? 'today' : undefined} aria-label={`${day} ${duration(d.ms)}`}>
+              <span className="bar" style={{ height: `${Math.max(4, (d.ms / max) * 100)}%` }} />
+              <span className="bar-day" aria-hidden="true">{day}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}

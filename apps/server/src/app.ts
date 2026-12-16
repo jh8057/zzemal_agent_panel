@@ -3,6 +3,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { streamSSE } from 'hono/streaming';
 import { EventStore } from './events.js';
 import { fakeDashboard } from './dashboard.js';
+import { startOfDay, StudyStore } from './study.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { McpHub } from './mcp.js';
 import { Approvals } from './approvals.js';
@@ -25,6 +26,8 @@ export type AppOptions = {
   mcp?: McpHub;
   /** Activity events. Defaults to an in-memory store. */
   events?: EventStore;
+  /** 순공 timer. Defaults to an in-memory store. */
+  study?: StudyStore;
   /** SSE keep-alive interval. */
   pingMs?: number;
   /** When set, `/mcp` and `/api/hooks/claude` require `Authorization: Bearer <token>`. */
@@ -42,6 +45,7 @@ export function createApp(options: AppOptions = {}) {
   const panel = options.panel ?? { servers: {}, buttons: [] };
   const mcp = options.mcp ?? new McpHub(panel.servers, { now });
   const events = options.events ?? new EventStore(':memory:', now);
+  const study = options.study ?? new StudyStore(':memory:', now);
   const pingMs = options.pingMs ?? 25_000;
   const approvals = new Approvals(events, now);
   const cards = new CardBus(now);
@@ -56,6 +60,18 @@ export function createApp(options: AppOptions = {}) {
   );
 
   app.get('/api/dashboard', (c) => c.json(fakeDashboard(now())));
+
+  // 순공 timer and today's AI session time (from activity events since local midnight).
+  const studySummary = () => study.summary(events.since(startOfDay(now()).toISOString()));
+  app.get('/api/study', (c) => c.json(studySummary()));
+  app.post('/api/study/:action', (c) => {
+    const action = c.req.param('action');
+    if (action === 'start') study.start();
+    else if (action === 'pause') study.pause();
+    else if (action === 'stop') study.stop();
+    else return c.json({ error: 'unknown_action' }, 404);
+    return c.json(studySummary());
+  });
 
   // Buttons for the iPad, without server details. `risky` buttons ask for confirmation first.
   app.get('/api/panel', (c) =>

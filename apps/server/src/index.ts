@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import type { Server } from 'node:http';
 import { attachTrackpad, FakeInputReceiver } from './trackpad.js';
+import { StudyStore } from './study.js';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { relative } from 'node:path';
@@ -34,7 +35,10 @@ const mcp = new McpHub(panel.servers);
 const mcpToken = process.env.PANEL_MCP_TOKEN || undefined;
 if (!mcpToken) console.warn('PANEL_MCP_TOKEN is not set: /mcp accepts any caller on the network.');
 
-const app = createApp({ webRoot, panel, events, mcp, mcpToken });
+// 순공 timer, in the same SQLite file.
+const study = new StudyStore(dbPath);
+
+const app = createApp({ webRoot, panel, events, mcp, mcpToken, study });
 
 // Close MCP connections (and stop stdio server processes) on shutdown.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

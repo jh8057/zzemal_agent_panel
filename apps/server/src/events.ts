@@ -154,6 +154,11 @@ export class EventStore {
     ).map(toEvent);
   }
 
+  /** Events that started at or after `fromIso` (ISO strings sort by time), oldest first. */
+  since(fromIso: string, limit = 5000): ActivityEvent[] {
+    return (this.db.prepare('SELECT * FROM events WHERE time >= ? ORDER BY time ASC LIMIT ?').all(fromIso, limit) as Row[]).map(toEvent);
+  }
+
   /** What a new client needs: the `limit` newest calls plus every open call, newest first. */
   snapshot(limit = 50): ActivityEvent[] {
     const recent = this.list(limit);

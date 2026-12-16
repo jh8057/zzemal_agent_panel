@@ -1,0 +1,172 @@
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import type { ActivityEvent } from './events.js';
+
+export type StudyState = 'idle' | 'running' | 'paused';
+
+export type DayTotal = { date: string; ms: number };
+
+export type StudySummary = {
+  state: StudyState;
+  /** Server time this summary was made, so the iPad can keep a running clock between refreshes. */
+  at: string;
+  /** Time studied in the current run (start → stop), pauses excluded. */
+  runMs: number;
+  todayMs: number;
+  /** Last 7 days, oldest first, today last. */
+  week: DayTotal[];
+  ai: { todayMs: number; sessions: number };
+};
+
+type Segment = { start: number; end: number | null };
+
+const DAY = 24 * 3600_000;
+
+/** Local midnight of `d` (the panel server's time zone, which is the owner's on the Mac mini). */
+export const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const dateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const overlap = (aStart: number, aEnd: number, bStart: number, bEnd: number) => Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
+
+/** 순공 timer: runs made of segments (a pause closes a segment, resuming opens a new one). Kept in SQLite. */
+export class StudyStore {
+  private db: DatabaseSync;
+
+  constructor(path: string, private now: () => Date = () => new Date()) {
+    if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+    this.db = new DatabaseSync(path);
+    this.db.exec(`CREATE TABLE IF NOT EXISTS study_runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      started TEXT NOT NULL,
+      stopped TEXT
+    );
+    CREATE TABLE IF NOT EXISTS study_segments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      run INTEGER NOT NULL REFERENCES study_runs(id),
+      start TEXT NOT NULL,
+      "end" TEXT
+    );`);
+  }
+
+  state(): StudyState {
+    if (this.openSegment()) return 'running';
+    if (this.openRun()) return 'paused';
+    return 'idle';
+  }
+
+  /** Starts a run, or resumes a paused one. Does nothing while running. */
+  start(): StudyState {
+    const at = this.now().toISOString();
+    let run = this.openRun();
+    if (!run) run = Number(this.db.prepare('INSERT INTO study_runs (started) VALUES (?)').run(at).lastInsertRowid);
+    if (!this.openSegment()) this.db.prepare('INSERT INTO study_segments (run, start) VALUES (?, ?)').run(run, at);
+    return this.state();
+  }
+
+  pause(): StudyState {
+    this.closeSegment();
+    return this.state();
+  }
+
+  stop(): StudyState {
+    this.closeSegment();
+    this.db.prepare('UPDATE study_runs SET stopped = ? WHERE stopped IS NULL').run(this.now().toISOString());
+    return this.state();
+  }
+
+  summary(events: ActivityEvent[] = []): StudySummary {
+    const now = this.now();
+    const t = now.getTime();
+    const today = startOfDay(now);
+    const weekStart = addDays(today, -6);
+    const segments = (
+      this.db.prepare('SELECT start, "end" FROM study_segments WHERE "end" IS NULL OR "end" >= ?').all(weekStart.toISOString()) as {
+        start: string;
+        end: string | null;
+      }[]
+    ).map((r): Segment => ({ start: Date.parse(r.start), end: r.end === null ? null : Date.parse(r.end) }));
+
+    const week: DayTotal[] = [];
+    for (let i = 0; i < 7; i++) {
+      const from = addDays(weekStart, i);
+      const to = addDays(weekStart, i + 1);
+      const ms = segments.reduce((sum, s) => sum + overlap(s.start, s.end ?? t, from.getTime(), Math.min(to.getTime(), t)), 0);
+      week.push({ date: dateKey(from), ms });
+    }
+
+    const run = this.openRun();
+    const runMs = run
+      ? (this.db.prepare('SELECT start, "end" FROM study_segments WHERE run = ?').all(run) as { start: string; end: string | null }[]).reduce(
+          (sum, r) => sum + Math.max(0, (r.end === null ? t : Date.parse(r.end)) - Date.parse(r.start)),
+          0,
+        )
+      : 0;
+
+    return { state: this.state(), at: now.toISOString(), runMs, todayMs: week[6].ms, week, ai: aiTime(events, today, now) };
+  }
+
+  close() {
+    this.db.close();
+  }
+
+  private openRun(): number | undefined {
+    const row = this.db.prepare('SELECT id FROM study_runs WHERE stopped IS NULL ORDER BY id DESC LIMIT 1').get() as { id: number } | undefined;
+    return row?.id;
+  }
+
+  private openSegment(): number | undefined {
+    const row = this.db.prepare('SELECT id FROM study_segments WHERE "end" IS NULL ORDER BY id DESC LIMIT 1').get() as { id: number } | undefined;
+    return row?.id;
+  }
+
+  private closeSegment() {
+    this.db.prepare('UPDATE study_segments SET "end" = ? WHERE "end" IS NULL').run(this.now().toISOString());
+  }
+}
+
+/** Activity gaps longer than this end an AI session. */
+export const AI_GAP_MS = 10 * 60_000;
+
+/**
+ * Time AI sessions were open today, from activity events: per session (or per agent when there is no session id),
+ * from the first to the last event, split wherever nothing happened for more than `gapMs`.
+ * Panel button presses are not AI work and are left out.
+ */
+export function aiTime(events: ActivityEvent[], dayStart: Date, now: Date, gapMs = AI_GAP_MS): { todayMs: number; sessions: number } {
+  const groups = new Map<string, { start: number; end: number }[]>();
+  for (const e of events) {
+    if (e.agent === 'panel') continue;
+    const start = Date.parse(e.time);
+    if (!Number.isFinite(start)) continue;
+    const end = start + (e.durationMs ?? 0);
+    const key = e.session ? `s:${e.session}` : `a:${e.agent}`;
+    const list = groups.get(key) ?? [];
+    list.push({ start, end });
+    groups.set(key, list);
+  }
+  let todayMs = 0;
+  let sessions = 0;
+  const from = dayStart.getTime();
+  const to = Math.min(from + DAY, now.getTime());
+  for (const list of groups.values()) {
+    list.sort((a, b) => a.start - b.start);
+    let cur: { start: number; end: number } | null = null;
+    const flush = () => {
+      if (!cur) return;
+      const ms = overlap(cur.start, cur.end, from, to);
+      if (ms > 0 || (cur.start >= from && cur.start <= to)) sessions++;
+      todayMs += ms;
+    };
+    for (const iv of list) {
+      if (cur && iv.start - cur.end <= gapMs) cur.end = Math.max(cur.end, iv.end);
+      else {
+        flush();
+        cur = { ...iv };
+      }
+    }
+    flush();
+  }
+  return { todayMs, sessions };
+}
