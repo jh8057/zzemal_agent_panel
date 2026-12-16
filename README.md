@@ -77,6 +77,12 @@ The hooks POST to `POST /api/hooks/claude` (same bearer token as `/mcp`). Rows c
 
 Full tool outputs and file contents are not stored; requests and answers are kept up to 1500 characters. The panel always answers with an empty 200, so it only watches: it never blocks or changes a tool call, and if the panel is down Claude Code carries on. Calls to the panel's own `show_card` / `request_approval` are skipped because they already log themselves. Set `FAKE_EVENTS=0` so the fake generator does not mix with real calls.
 
+## Trackpad
+
+The Trackpad tab turns the iPad into a mouse and keyboard for the Mac: one finger moves the pointer, a quick tap clicks, two fingers scroll, a two-finger tap right-clicks. A text field sends typed text, and two rows of buttons send a fixed set of keys (esc, tab, backspace, return, space, arrows) and shortcuts (copy, paste, cut, undo, redo, select all, app switcher, Spotlight, close window).
+
+Input goes over a WebSocket at `/api/trackpad`, opened only while the tab is on screen. The server accepts only those message types, with pointer moves clamped and text limited to 200 printable characters; it refuses connections from pages on other sites. In Phase 1 the receiver is fake: it moves a virtual pointer, shown in the small preview on the tab, and nothing happens on the Mac. Real pointer and key input needs the Mac mini and macOS Accessibility permission (Phase 2), behind the pairing code.
+
 ## Dashboard
 
 The Dashboard tab shows a large centred clock (a greeting by time of day, a bar that fills each minute) and the date (the iPad's own time zone), today's schedule, last night's build results and a records summary, from `GET /api/dashboard` (fake data in Phase 1, refreshed every 5 minutes). After 3 minutes without a touch the panel returns to this tab. When a new approval request arrives over the live stream, the panel jumps to the Activity tab and highlights that request, whatever tab is open; requests already waiting when the iPad connects do not pull the screen away.

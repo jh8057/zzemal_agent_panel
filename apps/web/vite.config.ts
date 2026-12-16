@@ -6,7 +6,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: true,
-    proxy: { '/api': 'http://localhost:8787' },
+    // ws: the Trackpad tab's WebSocket goes through the dev proxy too.
+    proxy: { '/api': { target: 'http://localhost:8787', ws: true } },
   },
   test: {
     environment: 'jsdom',
