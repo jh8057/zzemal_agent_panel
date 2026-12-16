@@ -3,7 +3,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { streamSSE } from 'hono/streaming';
 import { EventStore } from './events.js';
 import { fakeDashboard } from './dashboard.js';
-import { startOfDay, StudyStore } from './study.js';
+import { aiWindowStart, StudyStore } from './study.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { McpHub } from './mcp.js';
 import { Approvals } from './approvals.js';
@@ -61,8 +61,8 @@ export function createApp(options: AppOptions = {}) {
 
   app.get('/api/dashboard', (c) => c.json(fakeDashboard(now())));
 
-  // 순공 timer and today's AI session time (from activity events since local midnight).
-  const studySummary = () => study.summary(events.since(startOfDay(now()).toISOString()));
+  // 순공 timer and today's AI session time (from activity events around today; aiTime clips to today).
+  const studySummary = () => study.summary(events.since(aiWindowStart(now())));
   app.get('/api/study', (c) => c.json(studySummary()));
   app.post('/api/study/:action', (c) => {
     const action = c.req.param('action');
