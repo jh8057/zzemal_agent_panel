@@ -105,7 +105,7 @@ Input goes over a WebSocket at `/api/trackpad`, opened only while the tab is on 
 
 The Panel tab starts with a 순공 timer: 시작 starts a study run, 일시정지 pauses it (paused time does not count), 계속 resumes, 정지 ends the run. The large clock shows the current run; under it are today's total study time and today's AI session time. Runs are stored in SQLite (`study_runs`, `study_segments` in the panel database), so a restart of the server keeps them, and the clock keeps ticking on the iPad between refreshes.
 
-AI session time is worked out from activity events: for each session (or each agent when an event has no session id), from the first to the last event, split wherever nothing happened for more than 10 minutes. Panel button presses are left out. The Dashboard shows a strip under the clock with today's 순공 (or the running clock), today's AI session time and count, and the last 7 days as small bars. API: `GET /api/study`, `POST /api/study/start|pause|stop`; "today" is the server's local day.
+AI session time is worked out from activity events: for each session (or each agent when an event has no session id), from the first to the last event, split wherever nothing happened for more than 10 minutes. Panel button presses are left out. The Dashboard shows a strip under the clock with today's 순공 (or the running clock), today's AI session time and count, and the last 7 days as small bars. API: `GET /api/study`, `POST /api/study/start|pause|stop`; "today" is the server's local day, and work that started before midnight counts for the part after it.
 
 ## Dashboard
 

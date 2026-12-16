@@ -137,6 +137,12 @@ export class StudyStore {
 /** Activity gaps longer than this end an AI session. */
 export const AI_GAP_MS = 10 * 60_000;
 
+/** How far before midnight to read events, so work that started yesterday and ran past midnight counts today. */
+export const AI_LOOKBACK_MS = 6 * 3600_000;
+
+/** Start of the events `aiTime` needs for today's totals (ISO, for `EventStore.since`). */
+export const aiWindowStart = (now: Date) => new Date(startOfDay(now).getTime() - AI_LOOKBACK_MS).toISOString();
+
 /**
  * Time AI sessions were open today, from activity events: per session (or per agent when there is no session id),
  * from the first to the last event, split wherever nothing happened for more than `gapMs`.

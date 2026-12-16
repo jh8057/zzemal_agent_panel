@@ -40,6 +40,23 @@ describe('Gesture', () => {
     expect(g.up(2, 900)).toEqual([]);
   });
 
+  it('keeps sub-pixel scrolls, the same both ways', () => {
+    const total = (dir: 1 | -1) => {
+      const g = new Gesture();
+      g.down(1, 10, 100, 0);
+      g.down(2, 60, 100, 0);
+      let dy = 0;
+      for (let i = 1; i <= 20; i++) {
+        for (const [id, x] of [[1, 10], [2, 60]] as const) {
+          for (const out of g.move(id, x, 100 + dir * i)) if (out.t === 'scroll') dy += out.dy;
+        }
+      }
+      return dy;
+    };
+    expect(total(1)).toBe(20);
+    expect(total(-1)).toBe(-20);
+  });
+
   it('never clicks after a cancelled touch or with three fingers', () => {
     const g = new Gesture();
     g.down(1, 10, 10, 0);

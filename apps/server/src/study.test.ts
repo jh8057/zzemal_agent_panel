@@ -126,4 +126,19 @@ describe('study API', () => {
     expect((await (await post('stop')).json()).state).toBe('idle');
     expect((await post('explode')).status).toBe(404);
   });
+
+  it('counts work that started before midnight, and every event on a busy day', async () => {
+    const c = clock(at(0, 30));
+    const events = new EventStore(':memory:', c.now);
+    const study = new StudyStore(':memory:', c.now);
+    const app = createApp({ now: c.now, events, study, sweepMs: 0 });
+    // 23:55 yesterday, ran 10 minutes: 5 of them are today.
+    events.add({ agent: 'claude', tool: 'Bash', input: 'x', session: 'late', time: new Date(at(0).getTime() - 5 * MIN).toISOString(), status: 'ok', durationMs: 10 * MIN });
+    // More than 5,000 events today, then one more session at the end that must still count.
+    for (let i = 0; i < 5100; i++) events.add({ agent: 'claude', tool: 'Read', input: 'f', session: 'busy', time: at(0, 10).toISOString(), status: 'ok' });
+    events.add({ agent: 'claude', tool: 'Read', input: 'f', session: 'last', time: at(0, 20).toISOString(), status: 'ok', durationMs: 2 * MIN });
+
+    const body = await (await app.request('/api/study')).json();
+    expect(body.ai).toEqual({ todayMs: 7 * MIN, sessions: 3 });
+  });
 });
