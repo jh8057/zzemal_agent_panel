@@ -121,3 +121,93 @@ export function splitAgent(agent: string): { who: string; project?: string } {
   const [who, ...rest] = agent.split(' · ');
   return rest.length ? { who: who!, project: rest.join(' · ') } : { who: agent };
 }
+
+/** What kind of work a tool call is, for the turn summary. */
+export type WorkKind = 'edit' | 'explore' | 'command' | 'web' | 'agent' | 'external' | 'other';
+
+export const WORK_LABEL: Record<WorkKind, string> = {
+  edit: '수정',
+  explore: '탐색',
+  command: '명령',
+  web: '웹',
+  agent: '하위 작업',
+  external: '외부 도구',
+  other: '기타',
+};
+
+const EDIT = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+const EXPLORE = new Set(['Read', 'Grep', 'Glob', 'LS', 'NotebookRead']);
+
+export function workKind(tool: string): WorkKind {
+  if (EDIT.has(tool)) return 'edit';
+  if (EXPLORE.has(tool)) return 'explore';
+  if (tool === 'Bash' || tool === 'BashOutput' || tool === 'KillShell') return 'command';
+  if (tool === 'WebSearch' || tool === 'WebFetch') return 'web';
+  if (tool === 'Agent' || tool === 'Task') return 'agent';
+  if (tool.startsWith('mcp__') || tool.includes('.') || tool.includes('/')) return 'external';
+  return 'other';
+}
+
+const baseName = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
+const looksLikePath = (s: string) => /[\\/]/.test(s) && !/\s/.test(s.trim());
+
+/**
+ * A step in words. Rows logged before the server described steps carry the raw command or path:
+ * those become a phrase ("명령 실행", "App.tsx 고치기") and the raw text is only shown on request.
+ */
+export function stepTitle(e: ActivityEvent): string {
+  if ((e.kind ?? 'tool') !== 'tool' || e.detail) return e.input;
+  const kind = workKind(e.tool);
+  if (kind === 'command') return '명령 실행';
+  if (looksLikePath(e.input)) return `${baseName(e.input)} ${kind === 'edit' ? '고치기' : '읽기'}`;
+  return e.input || e.tool;
+}
+
+/** The raw command or path behind a step, if it differs from the title. */
+export function stepRaw(e: ActivityEvent): string | undefined {
+  if (e.detail) return e.detail;
+  return stepTitle(e) !== e.input ? e.input : undefined;
+}
+
+export type Digest = {
+  /** Files edited or written, in order, without repeats. */
+  files: string[];
+  counts: { kind: WorkKind; n: number }[];
+  /** Steps that really failed (not a plain non-zero exit). */
+  problems: ActivityEvent[];
+  /** From the first row to the answer, or to now while it is still going. */
+  elapsedMs: number;
+};
+
+/** The turn in a few facts. */
+export function digest(turn: Turn, now: number): Digest {
+  const files: string[] = [];
+  const counts = new Map<WorkKind, number>();
+  for (const s of turn.steps) {
+    if ((s.kind ?? 'tool') !== 'tool') continue;
+    const kind = workKind(s.tool);
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    if (kind === 'edit') {
+      const path = s.detail ?? s.input;
+      const name = looksLikePath(path) ? baseName(path) : path.replace(/ (고치기|쓰기|다루기)$/, '');
+      if (name && !files.includes(name)) files.push(name);
+    }
+  }
+  const first = turn.prompt?.time ?? turn.steps[0]?.time ?? turn.lastTime;
+  const end = turn.reply ? Date.parse(turn.reply.time) : turnState(turn, now) === 'working' ? now : Date.parse(turn.lastTime);
+  const order: WorkKind[] = ['edit', 'command', 'explore', 'web', 'agent', 'external', 'other'];
+  return {
+    files,
+    counts: order.filter((k) => counts.has(k)).map((kind) => ({ kind, n: counts.get(kind)! })),
+    problems: turn.steps.filter((s) => s.status === 'error'),
+    elapsedMs: Math.max(0, end - Date.parse(first)),
+  };
+}
+
+export function elapsed(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s}초`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return s % 60 ? `${m}분 ${s % 60}초` : `${m}분`;
+  return `${Math.floor(m / 60)}시간 ${m % 60}분`;
+}

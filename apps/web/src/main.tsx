@@ -2,16 +2,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 // Self-hosted fonts (bundled by Vite), so the iPad needs no internet connection.
-import '@fontsource/ibm-plex-sans-kr/korean-400.css';
-import '@fontsource/ibm-plex-sans-kr/korean-500.css';
-import '@fontsource/ibm-plex-sans-kr/korean-600.css';
-import '@fontsource/ibm-plex-sans-kr/latin-400.css';
-import '@fontsource/ibm-plex-sans-kr/latin-500.css';
-import '@fontsource/ibm-plex-sans-kr/latin-600.css';
+// Pretendard loads only the Hangul ranges a page uses (dynamic subset).
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
-import '@fontsource/instrument-serif/latin-400.css';
-import '@fontsource/instrument-serif/latin-400-italic.css';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(

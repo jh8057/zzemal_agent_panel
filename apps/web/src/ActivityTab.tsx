@@ -1,6 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react';
 import { decideApproval, type ActivityEvent, type EventStatus } from './api';
-import { buildTurns, splitAgent, summarizeSessions, turnState, type SessionSummary, type Turn, type TurnState } from './conversation';
+import {
+  buildTurns,
+  digest,
+  elapsed,
+  splitAgent,
+  stepRaw,
+  stepTitle,
+  summarizeSessions,
+  turnState,
+  WORK_LABEL,
+  type SessionSummary,
+  type Turn,
+  type TurnState,
+} from './conversation';
 import type { StreamState } from './useActivity';
 import { useNow } from './useNow';
 
@@ -26,8 +39,8 @@ const STREAM_LABEL: Record<StreamState, string> = {
   reconnecting: '다시 연결 중',
 };
 
-/** Steps shown per turn before "earlier steps". */
-const VISIBLE_STEPS = 5;
+/** Edited files shown before "+N". */
+const VISIBLE_FILES = 6;
 /** Turns shown in the feed. */
 const MAX_TURNS = 30;
 /** Longer messages are clamped until tapped. */
@@ -116,7 +129,7 @@ export function ActivityTab({ events, state, focusId = null }: Props) {
 
 function SessionCard({ s, now, index }: { s: SessionSummary; now: number; index: number }) {
   const { who, project } = splitAgent(s.agent);
-  const doing = s.state === 'done' ? s.turn.reply?.input : (s.current?.input ?? s.turn.prompt?.input);
+  const doing = s.state === 'done' ? s.turn.reply?.input : s.current ? stepTitle(s.current) : undefined;
   return (
     <article className={`session state-${s.state}`} aria-label={`세션 ${s.agent}`} style={{ '--i': index } as CSSProperties}>
       <header className="session-head">
@@ -135,12 +148,13 @@ function SessionCard({ s, now, index }: { s: SessionSummary; now: number; index:
 }
 
 function TurnCard({ t, now }: { t: Turn; now: number }) {
-  const [all, setAll] = useState(false);
+  const [showSteps, setShowSteps] = useState(false);
   const state = turnState(t, now);
   const { who, project } = splitAgent(t.agent);
-  const hidden = all ? 0 : Math.max(0, t.steps.length - VISIBLE_STEPS);
-  const steps = t.steps.slice(hidden);
+  const d = digest(t, now);
   const started = t.prompt?.time ?? t.steps[0]?.time ?? t.reply?.time ?? t.lastTime;
+  const current = state === 'working' || state === 'waiting' ? t.steps[t.steps.length - 1] : undefined;
+  const extraFiles = d.files.length - VISIBLE_FILES;
 
   return (
     <li className={`turn state-${state}`}>
@@ -157,22 +171,68 @@ function TurnCard({ t, now }: { t: Turn; now: number }) {
 
       {t.prompt && <Message className="msg msg-prompt" label="요청" text={t.prompt.input} />}
 
+      {current && (
+        <p className={`turn-now state-${state}`}>
+          <span className="turn-now-label">{state === 'waiting' ? '기다리는 중' : '지금'}</span>
+          {stepTitle(current)}
+        </p>
+      )}
+
       {t.steps.length > 0 && (
-        <div className="steps">
-          {hidden > 0 && (
-            <button className="steps-more" onClick={() => setAll(true)}>
-              이전 단계 {hidden}개 더 보기
-            </button>
-          )}
-          <ol className="step-list" aria-label="진행 단계">
-            {steps.map((s) => (
-              <Step key={s.id} e={s} />
+        <div className="digest" aria-label="작업 요약">
+          <div className="digest-stats">
+            <span className="stat stat-time">
+              <span className="stat-n">{elapsed(d.elapsedMs)}</span>
+              <span className="stat-l">{state === 'working' ? '진행' : '소요'}</span>
+            </span>
+            {d.counts.map((c) => (
+              <span key={c.kind} className={`stat stat-${c.kind}`}>
+                <span className="stat-n">{c.n}</span>
+                <span className="stat-l">{WORK_LABEL[c.kind]}</span>
+              </span>
             ))}
-          </ol>
+          </div>
+
+          {d.files.length > 0 && (
+            <div className="digest-files">
+              <span className="digest-label">고친 파일</span>
+              <span className="file-chips">
+                {d.files.slice(0, VISIBLE_FILES).map((f) => (
+                  <span key={f} className="file-chip">{f}</span>
+                ))}
+                {extraFiles > 0 && <span className="file-chip more">+{extraFiles}</span>}
+              </span>
+            </div>
+          )}
+
+          {d.problems.length > 0 && (
+            <ul className="digest-problems" aria-label="문제">
+              {d.problems.slice(-3).map((p) => (
+                <li key={p.id}>
+                  <strong>{stepTitle(p)}</strong> {p.error}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
       {t.reply && <Message className="msg msg-reply" label="답변" text={t.reply.input} />}
+
+      {t.steps.length > 0 && (
+        <>
+          <button className="steps-toggle" aria-expanded={showSteps} onClick={() => setShowSteps((v) => !v)}>
+            {showSteps ? '단계 접기' : `단계 ${t.steps.length}개 모두 보기`}
+          </button>
+          {showSteps && (
+            <ol className="step-list" aria-label="진행 단계">
+              {t.steps.map((s) => (
+                <Step key={s.id} e={s} />
+              ))}
+            </ol>
+          )}
+        </>
+      )}
     </li>
   );
 }
@@ -194,39 +254,22 @@ function Message({ className, label, text }: { className: string; label: string;
 }
 
 function Step({ e }: { e: ActivityEvent }) {
-  const [open, setOpen] = useState(false);
   const notice = e.kind === 'notice';
+  const raw = stepRaw(e);
   const outcome =
     e.status === 'error' ? e.error : e.status === 'running' || e.status === 'waiting_approval' ? STEP_LABEL[e.status] : e.result;
-  const expandable = !!e.detail || (outcome?.length ?? 0) > 60;
-  const body = (
-    <>
+  return (
+    <li className={`step status-${e.status}${notice ? ' step-notice' : ''}`}>
       <span className="step-dot" aria-hidden="true" />
       <span className="step-main">
-        <span className="step-text">{e.input || toolTag(e.tool)}</span>
+        <span className="step-text">{stepTitle(e)}</span>
+        {raw && <code className="step-raw">{raw}</code>}
         {outcome && !notice && <span className="step-outcome">{outcome}</span>}
       </span>
       <span className="step-side">
         <span className="step-tool">{notice ? '알림' : toolTag(e.tool)}</span>
         <span className="step-time">{duration(e.durationMs)}</span>
       </span>
-    </>
-  );
-  return (
-    <li className={`step status-${e.status}${notice ? ' step-notice' : ''}`}>
-      {expandable ? (
-        <button className="step-row" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {body}
-        </button>
-      ) : (
-        <div className="step-row">{body}</div>
-      )}
-      {open && (
-        <div className="step-detail">
-          {e.detail && <pre>{e.detail}</pre>}
-          {outcome && <p>{outcome}</p>}
-        </div>
-      )}
     </li>
   );
 }

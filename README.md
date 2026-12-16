@@ -46,7 +46,7 @@ The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.jso
 
 The server stores agent tool calls in SQLite (`data/panel.sqlite`, git-ignored; override with `PANEL_DB`) using Node's built-in `node:sqlite`, so Node 22.13 or newer is needed (Node prints an "experimental" warning for it; that is expected). `GET /api/events` lists recent calls and `GET /api/events/stream` is a Server-Sent Events stream: one `snapshot` (the 50 newest calls plus every call still running or waiting for approval, newest first), then an `event` each time a call starts or changes. Panel button presses are recorded too, as agent `panel`.
 
-The Activity tab groups rows into conversations. At the top, one card per recent session (or agent) shows its state (**작업 중** working, **확인 필요** needs you, **완료** done, **실패** failed, **대기** idle), the current request and what it is doing now. Below, a feed of turns: the request, the steps on a rail (plain-language description, one-line result, tool, duration; tap a step for the raw command), and the answer. Long messages are clamped until tapped; only the last 5 steps of a turn show until "이전 단계 더 보기". Steps still "running" after 30 minutes count as idle. In Phase 1 a fake generator adds a call every few seconds; fake approval requests are rejected after a minute so they do not pile up. Set `FAKE_EVENTS=0` to turn it off.
+The Activity tab groups rows into conversations. At the top, one card per recent session (or agent) shows its state (**작업 중** working, **확인 필요** needs you, **완료** done, **실패** failed, **대기** idle), the current request and what it is doing now. Below, a feed of turns: the request, what it is doing now, a summary (time taken, how many edits / commands / reads / web calls, the files it changed, real failures) and the answer. Raw tool calls stay folded under "단계 N개 모두 보기" (plain-language title, raw command in small type, result, duration). Long messages are clamped until tapped. Steps still "running" after 30 minutes count as idle. In Phase 1 a fake generator adds a call every few seconds; fake approval requests are rejected after a minute so they do not pile up. Set `FAKE_EVENTS=0` to turn it off.
 
 ## Panel MCP server (for agents)
 
@@ -79,7 +79,7 @@ Full tool outputs and file contents are not stored; requests and answers are kep
 
 ## Dashboard
 
-The Dashboard tab shows a large clock and date (the iPad's own time zone), today's schedule, last night's build results and a records summary, from `GET /api/dashboard` (fake data in Phase 1, refreshed every 5 minutes). After 3 minutes without a touch the panel returns to this tab. When a new approval request arrives over the live stream, the panel jumps to the Activity tab and highlights that request, whatever tab is open; requests already waiting when the iPad connects do not pull the screen away.
+The Dashboard tab shows a large centred clock (a greeting by time of day, a bar that fills each minute) and the date (the iPad's own time zone), today's schedule, last night's build results and a records summary, from `GET /api/dashboard` (fake data in Phase 1, refreshed every 5 minutes). After 3 minutes without a touch the panel returns to this tab. When a new approval request arrives over the live stream, the panel jumps to the Activity tab and highlights that request, whatever tab is open; requests already waiting when the iPad connects do not pull the screen away.
 
 ## Configuration and secrets
 

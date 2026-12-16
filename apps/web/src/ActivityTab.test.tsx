@@ -22,7 +22,7 @@ describe('ActivityTab', () => {
   beforeEach(() => vi.stubGlobal('EventSource', FakeEventSource));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shows the snapshot and live updates as a conversation feed', () => {
+  it('shows the snapshot and live updates as a conversation feed', async () => {
     const { unmount } = render(<Live />);
     const source = FakeEventSource.last!;
     expect(source.url).toBe('/api/events/stream');
@@ -32,17 +32,22 @@ describe('ActivityTab', () => {
     source.emit('snapshot', [ev(2, { time, status: 'waiting_approval' }), ev(1, { time, status: 'ok', result: '24개 통과', durationMs: 2140 })]);
     expect(screen.getByText('실시간')).toBeInTheDocument();
     const feed = screen.getByRole('list', { name: '대화' });
-    const steps = within(feed).getByRole('list', { name: '진행 단계' });
-    expect(within(steps).getAllByRole('listitem')).toHaveLength(2);
-    expect(feed).toHaveTextContent('24개 통과');
-    expect(feed).toHaveTextContent('2.1초');
     expect(screen.getByRole('article', { name: '세션 nightly-builder' })).toHaveTextContent('확인 필요');
     expect(screen.getByRole('article', { name: '승인 요청 npm.test' })).not.toHaveClass('focused');
+    expect(within(feed).getByLabelText('작업 요약')).toHaveTextContent('2외부 도구');
+
+    // Steps stay folded until asked for.
+    expect(within(feed).queryByRole('list', { name: '진행 단계' })).not.toBeInTheDocument();
+    await userEvent.click(within(feed).getByRole('button', { name: '단계 2개 모두 보기' }));
+    const steps = within(feed).getByRole('list', { name: '진행 단계' });
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(2);
+    expect(steps).toHaveTextContent('24개 통과');
+    expect(steps).toHaveTextContent('2.1초');
 
     source.emit('event', ev(3, { time, tool: 'git.pull' }));
     source.emit('event', ev(2, { time, status: 'error', error: '시간 초과' }));
     expect(within(steps).getAllByRole('listitem').at(-1)).toHaveTextContent('git.pull');
-    expect(feed).toHaveTextContent('시간 초과');
+    expect(within(feed).getByRole('list', { name: '문제' })).toHaveTextContent('시간 초과');
     expect(screen.getByRole('article', { name: '세션 nightly-builder' })).toHaveTextContent('작업 중');
     expect(screen.queryByRole('article', { name: /승인 요청/ })).not.toBeInTheDocument();
 
@@ -50,11 +55,12 @@ describe('ActivityTab', () => {
     expect(source.closed).toBe(true);
   });
 
-  it('shows a Claude session as request, described steps and answer', async () => {
+  it('shows a Claude turn as request, summary and answer, never the raw command up front', async () => {
     render(<Live />);
     const claude = { agent: 'claude · my-app', session: 's1', time: new Date().toISOString() };
     FakeEventSource.last!.emit('snapshot', [
-      ev(13, { ...claude, kind: 'reply', tool: '답변', input: '테스트 3개가 실패해서 고쳤어요', status: 'ok' }),
+      ev(14, { ...claude, kind: 'reply', tool: '답변', input: '테스트 3개가 실패해서 고쳤어요', status: 'ok' }),
+      ev(13, { ...claude, tool: 'Edit', input: 'App.tsx 고치기', detail: '/w/src/App.tsx', status: 'ok' }),
       ev(12, { ...claude, tool: 'Bash', input: 'Run tests', detail: 'npm test', status: 'warn', result: '종료 코드 1 · 3 failed' }),
       ev(11, { ...claude, kind: 'prompt', tool: '요청', input: '테스트 돌려줘', status: 'ok' }),
     ]);
@@ -64,10 +70,14 @@ describe('ActivityTab', () => {
     expect(session).toHaveTextContent('테스트 돌려줘');
     const feed = screen.getByRole('list', { name: '대화' });
     expect(feed).toHaveTextContent('요청테스트 돌려줘');
-    expect(feed).toHaveTextContent('Run tests');
+    const summary = within(feed).getByLabelText('작업 요약');
+    expect(summary).toHaveTextContent('1수정');
+    expect(summary).toHaveTextContent('1명령');
+    expect(summary).toHaveTextContent('고친 파일App.tsx');
     expect(feed).toHaveTextContent('답변테스트 3개가 실패해서 고쳤어요');
     expect(feed).not.toHaveTextContent('npm test');
-    await userEvent.click(screen.getByRole('button', { name: /Run tests/ }));
+    await userEvent.click(within(feed).getByRole('button', { name: /모두 보기/ }));
+    expect(feed).toHaveTextContent('Run tests');
     expect(feed).toHaveTextContent('npm test');
   });
 

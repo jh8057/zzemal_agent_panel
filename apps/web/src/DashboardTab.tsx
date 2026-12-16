@@ -2,8 +2,16 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { fetchDashboard, type Dashboard } from './api';
 import { useNow } from './useNow';
 
-const clock = (d: Date) => d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
-const date = (d: Date) => d.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+const pad = (n: number) => String(n).padStart(2, '0');
+const date = (d: Date) => d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
+
+export function greeting(hour: number) {
+  if (hour < 5) return '깊은 밤이에요';
+  if (hour < 11) return '좋은 아침이에요';
+  if (hour < 17) return '좋은 오후예요';
+  if (hour < 21) return '좋은 저녁이에요';
+  return '편안한 밤이에요';
+}
 
 export function DashboardTab({ refreshMs = 5 * 60_000 }: { refreshMs?: number }) {
   const now = useNow();
@@ -31,10 +39,15 @@ export function DashboardTab({ refreshMs = 5 * 60_000 }: { refreshMs?: number })
   return (
     <div className="dashboard">
       <section className="clock" aria-label="시계">
+        <span className="clock-greeting">{greeting(now.getHours())}</span>
         <time className="clock-time" dateTime={now.toISOString()}>
-          {clock(now)}
-          <span className="clock-sec" aria-hidden="true">{String(now.getSeconds()).padStart(2, '0')}</span>
+          <span>{pad(now.getHours())}</span>
+          <span className="clock-colon" aria-hidden="true">:</span>
+          <span>{pad(now.getMinutes())}</span>
         </time>
+        <span className="clock-minute" aria-hidden="true">
+          <span style={{ width: `${((now.getSeconds() + 1) / 60) * 100}%` }} />
+        </span>
         <span className="clock-date">{date(now)}</span>
       </section>
       {error && !data && <p className="placeholder error">{error}</p>}

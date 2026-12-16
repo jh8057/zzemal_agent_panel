@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTurns, IDLE_AFTER_MS, RECENT_MS, splitAgent, STALE_MS, summarizeSessions, turnState } from './conversation';
+import { buildTurns, digest, elapsed, IDLE_AFTER_MS, RECENT_MS, splitAgent, STALE_MS, stepRaw, stepTitle, summarizeSessions, turnState } from './conversation';
 import { ev } from './test-utils';
 
 const at = (min: number) => new Date(Date.UTC(2026, 11, 15, 0, min)).toISOString();
@@ -68,5 +68,37 @@ describe('turnState and summarizeSessions', () => {
   it('splits agent labels', () => {
     expect(splitAgent('claude · my-app')).toEqual({ who: 'claude', project: 'my-app' });
     expect(splitAgent('panel')).toEqual({ who: 'panel' });
+  });
+});
+
+describe('turn summary', () => {
+  it('counts work by kind, lists edited files once, and keeps only real failures as problems', () => {
+    const [t] = buildTurns([
+      ev(1, { session: 's', kind: 'prompt', input: 'go', time: at(0) }),
+      ev(2, { session: 's', tool: 'Read', input: 'a.ts 읽기', detail: '/x/a.ts', status: 'ok', time: at(0) }),
+      ev(3, { session: 's', tool: 'Edit', input: 'a.ts 고치기', detail: '/x/a.ts', status: 'ok', time: at(1) }),
+      ev(4, { session: 's', tool: 'Edit', input: '/legacy/b.ts', status: 'ok', time: at(1) }),
+      ev(5, { session: 's', tool: 'Edit', input: 'a.ts 고치기', detail: '/x/a.ts', status: 'ok', time: at(1) }),
+      ev(6, { session: 's', tool: 'Bash', input: 'Run tests', detail: 'npm test', status: 'warn', time: at(2) }),
+      ev(7, { session: 's', tool: 'Bash', input: 'rm -rf x', status: 'error', error: 'denied', time: at(2) }),
+      ev(8, { session: 's', kind: 'reply', input: 'done', status: 'ok', time: at(3) }),
+    ]);
+    const d = digest(t!, Date.parse(at(10)));
+    expect(d.files).toEqual(['a.ts', 'b.ts']);
+    expect(d.counts).toEqual([
+      { kind: 'edit', n: 3 },
+      { kind: 'command', n: 2 },
+      { kind: 'explore', n: 1 },
+    ]);
+    expect(d.problems.map((p) => p.id)).toEqual([7]);
+    expect(elapsed(d.elapsedMs)).toBe('3분');
+  });
+
+  it('turns old raw rows into words and keeps the raw text aside', () => {
+    expect(stepTitle(ev(1, { tool: 'Bash', input: 'cd ~/x && npm test' }))).toBe('명령 실행');
+    expect(stepRaw(ev(1, { tool: 'Bash', input: 'cd ~/x && npm test' }))).toBe('cd ~/x && npm test');
+    expect(stepTitle(ev(1, { tool: 'Read', input: '/a/b/App.tsx' }))).toBe('App.tsx 읽기');
+    expect(stepTitle(ev(1, { tool: 'Bash', input: 'Run tests', detail: 'npm test' }))).toBe('Run tests');
+    expect(elapsed(75_000)).toBe('1분 15초');
   });
 });

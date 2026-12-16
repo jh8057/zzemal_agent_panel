@@ -60,7 +60,8 @@ export function App({ idleMs = IDLE_MS }: { idleMs?: number }) {
       </header>
 
       <main className="content" aria-labelledby={`tab-${tab}`}>
-        <div className="page-head" key={tab}>
+        {/* The dashboard is the clock itself: its heading stays for screen readers only. */}
+        <div className={tab === 'dashboard' ? 'page-head sr-only' : 'page-head'} key={tab}>
           <span className="eyebrow">
             {String(index + 1).padStart(2, '0')} — {current.eyebrow}
           </span>
