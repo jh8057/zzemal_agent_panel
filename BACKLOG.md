@@ -13,7 +13,7 @@ Top unchecked item first. Up to 3 items per night, each as its own PR. Phase 1 u
 - [x] 7. (PR #7) Mac quick actions (extra, no AI in the loop): a small `mac-actions` MCP server with fixed tools `open_url`, `open_app` and `run_shortcut` (macOS Shortcuts by name). Only URLs, apps and shortcuts named in config may run; never arbitrary shell or scripts. Panel buttons use it through the item 5 allow list. Phase 1: a fake executor that records what would run; real macOS calls come in Phase 2.
 - [ ] 8. Trackpad and keyboard (extra): a Trackpad tab where the iPad works as a mouse and keyboard for the Mac (move, tap to click, two-finger scroll and right click, a text field that sends keys, a few shortcut keys). Events go over a WebSocket and only while the tab is open. Phase 1: a fake receiver that logs the input and a test page that shows the pointer; real input injection on the Mac comes in Phase 2.
 - [x] 9. Study mate (extra) (PR #11): a 순공 timer with start / pause / stop on the Panel tab and a large running clock on the Dashboard, today's total and a simple week view, sessions stored in SQLite and kept across restarts. Also show today's AI session time: how long agent sessions were open, worked out from activity events (first to last event per agent, with gaps over 10 minutes splitting a session), and later from explicit session start / end events sent through the item 6 MCP server. Phase 1 uses the fake event generator.
-- [ ] 10. Demo mode and docs: one-command demo with fake data, English README with screenshots or GIF, design notes on permissions and security.
+- [x] 10. Demo mode and docs (PR #12): one-command demo with fake data, English README with screenshots or GIF, design notes on permissions and security.
 
 ## Phase 2 (needs the Mac mini)
 
