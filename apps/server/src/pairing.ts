@@ -1,4 +1,6 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 export const SESSION_COOKIE = 'panel_session';
 /** Browsers cap cookie lifetimes at 400 days. */
@@ -25,8 +27,26 @@ const same = (a: string, b: string) => {
 };
 
 /**
- * One-time pairing for the iPad. The iPad sends `PANEL_PAIRING_CODE` once and gets a session cookie
- * (an HMAC of the code, so changing the code signs every device out). With no code, pairing is off.
+ * Reads the server's session secret from `path`, creating a random one (mode 600) on first use.
+ * It lives under data/ (git-ignored), so paired devices stay paired across restarts.
+ */
+export function loadSessionSecret(path: string): Buffer {
+  if (existsSync(path)) {
+    const saved = Buffer.from(readFileSync(path, 'utf8').trim(), 'base64url');
+    if (saved.length >= 32) return saved;
+  }
+  const secret = randomBytes(32);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, secret.toString('base64url'), { mode: 0o600 });
+  chmodSync(path, 0o600);
+  return secret;
+}
+
+/**
+ * One-time pairing for the iPad. The iPad sends `PANEL_PAIRING_CODE` once and gets a session cookie:
+ * an HMAC of the code under a random server-side secret, so the cookie cannot be computed from a guessed code
+ * (guessing only works through `/api/pair`, which locks), and changing the code signs every device out.
+ * With no code, pairing is off.
  * Five wrong codes in a row lock pairing for a minute.
  */
 export class Pairing {
@@ -37,8 +57,9 @@ export class Pairing {
   constructor(
     private readonly code: string | undefined,
     private readonly now: () => number = Date.now,
+    secret: Buffer = randomBytes(32),
   ) {
-    if (code) this.token = createHmac('sha256', code).update('zzemal-panel-session-v1').digest('base64url');
+    if (code) this.token = createHmac('sha256', secret).update(`zzemal-panel-session-v1\0${code}`).digest('base64url');
   }
 
   get enabled(): boolean {

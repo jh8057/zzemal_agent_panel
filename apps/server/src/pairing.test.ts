@@ -3,7 +3,11 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { createApp } from './app.js';
-import { Pairing, readCookie, SESSION_COOKIE } from './pairing.js';
+import { createHmac } from 'node:crypto';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { loadSessionSecret, Pairing, readCookie, SESSION_COOKIE } from './pairing.js';
 import { attachTrackpad, FakeInputReceiver } from './trackpad.js';
 
 const pairWith = (app: ReturnType<typeof createApp>, code: unknown) =>
@@ -63,10 +67,31 @@ describe('Pairing', () => {
     expect(p.pair('123456')).toMatchObject({ ok: true });
   });
 
-  it('signs every device out when the code changes', () => {
-    const cookie = (new Pairing('old-code').pair('old-code') as { cookie: string }).cookie.split(';')[0];
-    expect(new Pairing('old-code').allows(cookie)).toBe(true);
-    expect(new Pairing('new-code').allows(cookie)).toBe(false);
+  it('signs every device out when the code changes, and keeps them paired across restarts', () => {
+    const secret = Buffer.alloc(32, 7);
+    const cookie = (new Pairing('old-code', Date.now, secret).pair('old-code') as { cookie: string }).cookie.split(';')[0];
+    expect(new Pairing('old-code', Date.now, secret).allows(cookie)).toBe(true);
+    expect(new Pairing('new-code', Date.now, secret).allows(cookie)).toBe(false);
+  });
+
+  it('cannot be forged from a guessed code without the server secret', () => {
+    const p = new Pairing('123456');
+    // The old scheme (HMAC keyed by the code itself) must not work: guesses would bypass the lockout.
+    const guess = createHmac('sha256', '123456').update('zzemal-panel-session-v1').digest('base64url');
+    expect(p.allows(`${SESSION_COOKIE}=${guess}`)).toBe(false);
+  });
+
+  it('creates the session secret once with private permissions, then reuses it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'panel-secret-'));
+    try {
+      const path = join(dir, 'sub', 'session-secret');
+      const a = loadSessionSecret(path);
+      expect(a.length).toBe(32);
+      expect(statSync(path).mode & 0o777).toBe(0o600);
+      expect(loadSessionSecret(path).equals(a)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('reads cookies from a header', () => {
