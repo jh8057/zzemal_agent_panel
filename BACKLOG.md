@@ -1,6 +1,6 @@
 # Backlog
 
-Top unchecked item first. Up to 3 items per night, each as its own PR. Phase 1 uses fake data only.
+Top unchecked item first. Up to 4 items per night, each as its own PR. Phase 1 uses fake data only.
 
 ## Phase 1 (cloud, fake data)
 
