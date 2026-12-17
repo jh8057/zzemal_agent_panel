@@ -13,7 +13,7 @@ import { loadPanelConfig } from './panel.js';
 import { McpHub } from './mcp.js';
 import { EventStore } from './events.js';
 import { loadSessionSecret, Pairing } from './pairing.js';
-import { chooseMacExecutor, RealMacExecutor } from './macActions.js';
+import { chooseMacExecutor, MAC_CALL_TIMEOUT_MS, RealMacExecutor } from './macActions.js';
 import { startFakeEvents } from './fakeEvents.js';
 
 loadRootEnv(); // repo-root .env (git-ignored); shell variables still win
@@ -66,7 +66,7 @@ const macExecutor = chooseMacExecutor({ platform: process.platform, demo, paired
 console.log(`Mac quick actions: ${macExecutor instanceof RealMacExecutor ? 'real (open, shortcuts)' : 'fake'}`);
 
 // MCP servers for the buttons (connected on first use).
-const mcp = new McpHub(panel.servers, { macExecutor });
+const mcp = new McpHub(panel.servers, { macExecutor, callTimeoutMs: MAC_CALL_TIMEOUT_MS });
 
 const app = createApp({ webRoot, panel, events, mcp, mcpToken, study, pairing });
 

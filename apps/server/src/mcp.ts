@@ -9,8 +9,10 @@ import type { ServerConfig } from './panel.js';
 export type ToolResult = { isError: boolean; lines: string[] };
 
 export type HubOptions = {
-  /** Per-call timeout. */
+  /** Timeout for connecting and listing tools, and for tool calls unless `callTimeoutMs` is set. */
   timeoutMs?: number;
+  /** Timeout for tool calls (a Shortcut may run for up to a minute). */
+  callTimeoutMs?: number;
   /** Environment to read `env` names from. */
   env?: NodeJS.ProcessEnv;
   /** Runs Mac actions. Defaults to the Phase 1 fake executor. */
@@ -37,6 +39,7 @@ export class McpHub {
   private connections = new Map<string, Promise<Connection>>();
   private builtins: Record<string, Builtin>;
   private timeoutMs: number;
+  private callTimeoutMs: number;
   private env: NodeJS.ProcessEnv;
 
   constructor(private servers: Record<string, ServerConfig>, options: HubOptions = {}) {
@@ -46,6 +49,7 @@ export class McpHub {
       ...options.builtins,
     };
     this.timeoutMs = options.timeoutMs ?? 15_000;
+    this.callTimeoutMs = options.callTimeoutMs ?? this.timeoutMs;
     this.env = options.env ?? process.env;
   }
 
@@ -59,7 +63,7 @@ export class McpHub {
     // Second line of defence: config parsing already rejects buttons outside the allow list.
     if (!config || !config.allow.includes(tool)) throw new Error(`허용되지 않은 툴이에요: ${server}/${tool}`);
     const { client } = await this.connect(server);
-    const result = await client.callTool({ name: tool, arguments: args }, undefined, { timeout: this.timeoutMs });
+    const result = await client.callTool({ name: tool, arguments: args }, undefined, { timeout: this.callTimeoutMs });
     return { isError: result.isError === true, lines: resultLines(result.content) };
   }
 
