@@ -75,6 +75,25 @@ describe('MacInputReceiver', () => {
   });
 });
 
+describe('MacInputReceiver errors and updates', () => {
+  it('survives a helper binary that cannot run, and says so', async () => {
+    const r = new MacInputReceiver(async () => spawn('/nonexistent/trackpad-helper', [], { stdio: ['pipe', 'pipe', 'pipe'] }), 0);
+    await r.ensure();
+    await until(() => (r.status().note ?? '').includes('실행하지 못했어요'));
+    r.close();
+  });
+
+  it('tells subscribers when the helper reports, without waiting for more input', async () => {
+    const r = new MacInputReceiver(startFixture({ HELPER_TRUSTED: '0' }), 0);
+    const seen: (string | undefined)[] = [];
+    const off = r.subscribe(() => seen.push(r.status().note));
+    r.handle({ t: 'move', dx: 1, dy: 1 });
+    await until(() => seen.some((n) => n?.includes('손쉬운 사용')));
+    off();
+    r.close();
+  });
+});
+
 describe('chooseInputReceiver', () => {
   it('is real only on macOS, with pairing on, outside demo mode', () => {
     const base = { platform: 'darwin', demo: false, paired: true };

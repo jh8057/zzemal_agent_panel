@@ -44,6 +44,7 @@ export class MacInputReceiver implements InputReceiver {
   private lastStart = 0;
   private last: Pointer = { x: 0, y: 0, width: 1440, height: 900 };
   private state: ReceiverStatus = { real: true, note: '처음 입력 때 Mac 도우미를 준비해요' };
+  private listeners = new Set<() => void>();
 
   constructor(
     private readonly start: StartHelper = startSwiftHelper,
@@ -68,17 +69,31 @@ export class MacInputReceiver implements InputReceiver {
     return this.state;
   }
 
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private setState(state: ReceiverStatus) {
+    this.state = state;
+    this.changed();
+  }
+
+  private changed() {
+    for (const l of this.listeners) l();
+  }
+
   /** Starts the helper if it is not running. Resolves once it runs or has failed. */
   ensure(): Promise<void> {
     if (this.child) return Promise.resolve();
     if (this.starting) return this.starting;
     if (this.now() - this.lastStart < this.retryMs) return Promise.resolve();
     this.lastStart = this.now();
-    this.state = { real: true, note: 'Mac 도우미 준비 중' };
+    this.setState({ real: true, note: 'Mac 도우미 준비 중' });
     this.starting = this.start()
       .then((child) => this.attach(child))
       .catch((err) => {
-        this.state = { real: true, note: `Mac 도우미를 시작하지 못했어요: ${err instanceof Error ? err.message : String(err)}` };
+        this.setState({ real: true, note: `Mac 도우미를 시작하지 못했어요: ${err instanceof Error ? err.message : String(err)}` });
       })
       .finally(() => {
         this.starting = null;
@@ -93,8 +108,14 @@ export class MacInputReceiver implements InputReceiver {
 
   private attach(child: ChildProcessWithoutNullStreams) {
     this.child = child;
-    this.state = { real: true };
+    this.setState({ real: true });
     child.stdin.on('error', () => {});
+    // A binary that cannot run (e.g. lost its execute bit) emits 'error'; without a listener it would stop the server.
+    child.on('error', (err) => {
+      if (this.child !== child) return;
+      this.child = null;
+      this.setState({ real: true, note: `Mac 도우미를 실행하지 못했어요: ${err.message}. 다음 입력 때 다시 시도해요` });
+    });
     createInterface({ input: child.stdout }).on('line', (line) => {
       let m: Record<string, unknown>;
       try {
@@ -103,17 +124,22 @@ export class MacInputReceiver implements InputReceiver {
         return;
       }
       const n = (k: string) => (typeof m[k] === 'number' ? (m[k] as number) : 0);
-      if (m.t === 'pointer') this.last = { x: n('x'), y: n('y'), width: n('width') || 1, height: n('height') || 1 };
+      if (m.t === 'pointer') {
+        this.last = { x: n('x'), y: n('y'), width: n('width') || 1, height: n('height') || 1 };
+        this.changed();
+      }
       if (m.t === 'status') {
-        this.state = m.trusted
-          ? { real: true }
-          : { real: true, note: 'Mac의 손쉬운 사용 권한이 필요해요: 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 허용한 뒤 서버를 다시 시작하세요' };
+        this.setState(
+          m.trusted
+            ? { real: true }
+            : { real: true, note: 'Mac의 손쉬운 사용 권한이 필요해요: 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 허용한 뒤 서버를 다시 시작하세요' },
+        );
       }
     });
     child.on('exit', (code) => {
       if (this.child !== child) return;
       this.child = null;
-      this.state = { real: true, note: `Mac 도우미가 멈췄어요 (code ${code}). 다음 입력 때 다시 시작해요` };
+      this.setState({ real: true, note: `Mac 도우미가 멈췄어요 (code ${code}). 다음 입력 때 다시 시작해요` });
     });
   }
 }

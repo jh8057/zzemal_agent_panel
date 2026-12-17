@@ -60,6 +60,11 @@ export interface InputReceiver {
   handle(e: InputEvent): void;
   pointer(): Pointer;
   status(): ReceiverStatus;
+  /**
+   * Receivers whose pointer or status changes later (a helper process) call `listener` on each change;
+   * the socket then sends updates as they happen instead of a reply per input. Returns an unsubscribe function.
+   */
+  subscribe?(listener: () => void): () => void;
 }
 
 /** Keeps a virtual pointer on a virtual screen and remembers recent input. Touches nothing on the Mac. */
@@ -148,6 +153,8 @@ export function attachTrackpad(
     const send = (msg: object) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
     const pointer = () => send({ t: 'pointer', ...receiver.pointer(), ...receiver.status() });
     pointer();
+    const unsubscribe = receiver.subscribe?.(pointer);
+    if (unsubscribe) ws.on('close', unsubscribe);
     ws.on('message', (data) => {
       let parsed: unknown;
       try {
@@ -161,7 +168,7 @@ export function attachTrackpad(
         return;
       }
       receiver.handle(input);
-      pointer();
+      if (!unsubscribe) pointer();
     });
   });
 
