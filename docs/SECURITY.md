@@ -10,6 +10,13 @@ Design notes on what the panel may do, who may ask it, and what is still open. T
 - **Fail closed.** If the server cannot connect to an MCP server to read its tool hints, the button does not run.
 - **Mac quick actions take names, not paths.** The `mac-actions` tools (`open_url`, `open_app`, `run_shortcut`) accept only names listed under `targets` in the config. The iPad never sends a URL, an app path or a shortcut body. In Phase 1 the executor is fake and only records what it would do.
 
+## Pairing
+
+- With `PANEL_PAIRING_CODE` set, every iPad route (`/api/*` except health, pairing and the Claude Code hooks, plus the trackpad WebSocket) answers `401 not_paired` until the device has paired once.
+- Pairing (`POST /api/pair`) compares the code in constant time and sets `panel_session`, an HMAC of the code: HttpOnly (page scripts cannot read it), SameSite=Strict (other sites cannot make the iPad send it), no Secure flag because the panel is plain HTTP on the LAN. Changing the code signs every device out.
+- Five wrong codes in a row lock pairing for a minute.
+- Without a code the server warns at start and is open to anyone on the network. Real Mac executors should only run with a code set.
+
 ## Agents and approvals
 
 - Agents reach the panel through its own MCP server at `/mcp` (`show_card`, `request_approval`) and Claude Code hooks at `/api/hooks/claude`. Both need `Authorization: Bearer <PANEL_MCP_TOKEN>` when that token is set; the server warns at start when it is not.
@@ -27,8 +34,7 @@ Design notes on what the panel may do, who may ask it, and what is still open. T
 - Machine-specific values (port, LAN address, pairing code, tokens) live in `.env` at the repo root, which is git-ignored. `.env.example` documents each key with a placeholder. The repository is public: real values are never committed.
 - Activity and the 순공 timer are stored in SQLite under `data/` (git-ignored). `npm run demo` uses a fresh file in a temp folder instead and fills it with made-up data.
 
-## Known gaps (Phase 2)
+## Known gaps
 
-- **Pairing.** The iPad routes (`/api/actions`, `/api/approvals`, `/api/study`, `/api/trackpad`) have no authentication yet: anyone on the home network who can reach port 8787 can press buttons, answer approvals or move the pointer (once it is real). The plan is a one-time pairing code (`PANEL_PAIRING_CODE`) that gives the iPad a session cookie, required on every route, before any real Mac executor is turned on.
 - **Transport.** Plain HTTP on the LAN. Fine for fake data; for real use, keep it on the home network and consider a local TLS proxy.
 - **Real executors.** Real `open`, Shortcuts and input injection land in Phase 2, behind pairing, and keep the same allow lists and name-only targets.

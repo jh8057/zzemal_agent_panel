@@ -112,6 +112,10 @@ The Dashboard tab shows a large centred clock (a greeting by time of day, a bar 
 
 ## Configuration and secrets
 
+### Pairing
+
+Set `PANEL_PAIRING_CODE` in `.env` (6 characters or more). The iPad then shows a "이 기기 연결하기" screen once; after the right code it gets a session cookie (HttpOnly, SameSite=Strict, kept 400 days) and the panel opens. Every iPad route needs that cookie: `/api/*` (except `/api/health`, `/api/pair`, and `/api/hooks/claude`, which has its own bearer token) and the trackpad WebSocket. Five wrong codes in a row lock pairing for a minute. Changing the code signs every device out. Without a code the server warns at start and stays open to the network. `npm run demo` skips pairing.
+
 Machine-specific values (port, LAN address, pairing code) live in `.env` at the repo root, which is git-ignored and loaded when the server starts (variables already set in the shell win). See `.env.example`. Never commit real values.
 
 What the panel may run, who may ask it, and the open gaps (pairing comes in Phase 2) are in [docs/SECURITY.md](docs/SECURITY.md).

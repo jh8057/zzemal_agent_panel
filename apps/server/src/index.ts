@@ -12,6 +12,7 @@ import { loadRootEnv } from './env.js';
 import { loadPanelConfig } from './panel.js';
 import { McpHub } from './mcp.js';
 import { EventStore } from './events.js';
+import { Pairing } from './pairing.js';
 import { startFakeEvents } from './fakeEvents.js';
 
 loadRootEnv(); // repo-root .env (git-ignored); shell variables still win
@@ -49,7 +50,14 @@ if (demo) {
   console.log(`Demo mode: made-up data in ${dbPath}; nothing is written to data/.`);
 }
 
-const app = createApp({ webRoot, panel, events, mcp, mcpToken, study });
+// iPad pairing: with PANEL_PAIRING_CODE set, the iPad enters it once and every iPad route needs the session cookie.
+// Demo mode has only made-up data and fake executors, so it skips pairing.
+const pairingCode = demo ? undefined : process.env.PANEL_PAIRING_CODE?.trim() || undefined;
+if (!pairingCode && !demo) console.warn('PANEL_PAIRING_CODE is not set: anyone on the network can use the panel and the trackpad.');
+else if (pairingCode && (pairingCode === 'change-me' || pairingCode.length < 6)) console.warn('PANEL_PAIRING_CODE is the example value or very short: pick your own, 6 characters or more.');
+const pairing = new Pairing(pairingCode);
+
+const app = createApp({ webRoot, panel, events, mcp, mcpToken, study, pairing });
 
 // Close MCP connections (and stop stdio server processes) on shutdown.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
@@ -63,4 +71,4 @@ const server = serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, (info) => 
 });
 
 // Trackpad tab: the iPad as mouse and keyboard. Phase 1 receiver is fake (moves a virtual pointer only).
-attachTrackpad(server as unknown as Server, new FakeInputReceiver());
+attachTrackpad(server as unknown as Server, new FakeInputReceiver(), { authorize: (req) => pairing.allows(req.headers.cookie) });
