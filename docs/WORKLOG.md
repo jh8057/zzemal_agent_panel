@@ -28,3 +28,7 @@
 - Backlog 8 (trackpad and keyboard, PR #10): Trackpad tab (one-finger move, tap click, two-finger scroll and right click, text field, fixed key and shortcut buttons, pointer preview), `/api/trackpad` WebSocket via `ws` on the Node upgrade event (`@hono/node-ws` does not support Hono 5), strict message validation, same-origin check, fake receiver with a virtual pointer. Open: real input injection is the Phase 2 item, behind the pairing code.
 - Backlog 9 (study mate, PR #11, stacked on #10): 순공 timer on the Panel tab (start / pause / resume / stop, SQLite runs and segments, kept across restarts), Dashboard strip (today's 순공 or the running clock, AI session time and count, 7-day bars), AI session time from activity events (per session or agent, 10-minute gaps split, panel presses left out). Open: explicit session start / end through MCP is not done yet.
 - Backlog 10 (demo mode and docs, PR #12, stacked on #11): `npm run demo` (temp database seeded with a week of 순공 and two AI sessions, fake activity on), README demo section with four tab screenshots (JPEG, made by `scripts/screenshots.mjs`), `docs/SECURITY.md` on permissions and open gaps. Open: iPad routes have no auth until pairing (Phase 2); real Mac executors must wait for it.
+
+## 2026-12-18
+
+- Nightly run: Phase 1 backlog is empty and every Phase 2 item needs the Mac mini, the iPad, hardware or an owner decision, so nothing was built. Open PRs: none. Idea for the owner: split the pairing code out of the first Phase 2 item, since iPad route auth can be built and tested on fake data.

@@ -17,6 +17,8 @@ Top unchecked item first. Up to 3 items per night, each as its own PR. Phase 1 u
 
 ## Phase 2 (needs the Mac mini)
 
+Nightly runs skip these (2026-12-18): each needs the Mac mini, the iPad, ESP32 hardware, another repository, or the owner's yes on cost. Phase 1 is done.
+
 - [ ] Run on the Mac mini; pairing code from `.env`; iPad setup (Add to Home Screen, Guided Access).
 - [ ] Connect the existing AI dashboard (zzemal_ai_dashboard) via its MCP server or API.
 - [ ] ESP32 mood lamp MCP server button; optional small ESP32 status display fed by the same event stream.
