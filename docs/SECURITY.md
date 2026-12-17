@@ -27,7 +27,8 @@ Design notes on what the panel may do, who may ask it, and what is still open. T
 
 - The WebSocket at `/api/trackpad` accepts a fixed set of messages: pointer moves (clamped), clicks, scrolls, a fixed list of keys and shortcuts, and text up to 200 printable characters. Anything else is dropped.
 - Connections from pages on other sites are refused (same-origin check), so a web page open elsewhere cannot drive the pointer.
-- In Phase 1 the receiver is fake and moves a virtual pointer only. Real input needs macOS Accessibility permission on the Mac mini (Phase 2).
+- On macOS, real input goes through a Swift helper that only maps those validated messages to CGEvents (no other commands). It runs only with a pairing code set, and needs Accessibility permission, which macOS grants per app. Without pairing, in demo mode or with `TRACKPAD=fake`, the receiver is a virtual pointer.
+- The helper is compiled from the repository's source into `data/bin/` (named by its hash), so an edited source is rebuilt, never a stale binary reused.
 
 ## Secrets and data
 
@@ -37,4 +38,4 @@ Design notes on what the panel may do, who may ask it, and what is still open. T
 ## Known gaps
 
 - **Transport.** Plain HTTP on the LAN. Fine for fake data; for real use, keep it on the home network and consider a local TLS proxy.
-- **Real executors.** Mac quick actions are real on macOS behind pairing. Real trackpad input is backlog R4, also behind pairing.
+- **Real executors.** Mac quick actions and trackpad input are real on macOS, only behind pairing. Anyone who has paired can drive the Mac's pointer and keyboard, so keep the pairing code private.

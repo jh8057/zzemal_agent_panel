@@ -80,7 +80,7 @@ describe('trackpad WebSocket', () => {
     const receiver = new FakeInputReceiver(1440, 900);
     const base = await start(receiver);
     const { ws, next } = await open(`${base}${TRACKPAD_PATH}`);
-    expect(await next()).toEqual({ t: 'pointer', x: 720, y: 450, width: 1440, height: 900 });
+    expect(await next()).toMatchObject({ t: 'pointer', x: 720, y: 450, width: 1440, height: 900, real: false });
     ws.send(JSON.stringify({ t: 'move', dx: 10, dy: -5 }));
     expect(await next()).toMatchObject({ t: 'pointer', x: 730, y: 445 });
     ws.send(JSON.stringify({ t: 'shortcut', combo: 'cmd+q' }));

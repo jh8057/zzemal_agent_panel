@@ -25,7 +25,7 @@ Screenshots come from `node scripts/screenshots.mjs` against a running demo (nee
 
 - **Panel tab**: a 순공 timer, then a grid of buttons defined in one config file (focus mode, music, VS Code, Terminal, notes and so on). Each button calls an MCP tool through the panel server.
 - **Activity tab**: live agent sessions (SSE): a card per session saying whether it is working, needs you or is done, and a conversation feed (request → steps → answer), plus approve / reject cards for risky actions (human in the loop).
-- **Trackpad tab**: the iPad as a mouse and keyboard for the Mac (fake receiver in Phase 1).
+- **Trackpad tab**: the iPad as a mouse and keyboard for the Mac.
 - **Dashboard tab**: clock, today's 순공 and AI session time, and the last 7 days. The iPad falls back to this tab when nobody touches it.
 
 ## Architecture
@@ -98,7 +98,9 @@ Full tool outputs and file contents are not stored; requests and answers are kep
 
 The Trackpad tab turns the iPad into a mouse and keyboard for the Mac: one finger moves the pointer, a quick tap clicks, two fingers scroll, a two-finger tap right-clicks. A text field sends typed text, and two rows of buttons send a fixed set of keys (esc, tab, backspace, return, space, arrows) and shortcuts (copy, paste, cut, undo, redo, select all, app switcher, Spotlight, close window).
 
-Input goes over a WebSocket at `/api/trackpad`, opened only while the tab is on screen. The server accepts only those message types, with pointer moves clamped and text limited to 200 printable characters; it refuses connections from pages on other sites. In Phase 1 the receiver is fake: it moves a virtual pointer, shown in the small preview on the tab, and nothing happens on the Mac. Real pointer and key input needs the Mac mini and macOS Accessibility permission (Phase 2), behind the pairing code.
+Input goes over a WebSocket at `/api/trackpad`, opened only while the tab is on screen. The server accepts only those message types, with pointer moves clamped and text limited to 200 printable characters; it refuses connections from pages on other sites and, with pairing on, from unpaired devices.
+
+On macOS, with `PANEL_PAIRING_CODE` set, input reaches the Mac through a small Swift helper ([`apps/server/native/trackpad-helper.swift`](apps/server/native/trackpad-helper.swift)) that posts pointer, scroll and key events (CGEvent; typed text goes in character by character, so Hangul works). On the first input the server compiles it once into `data/bin/` with `xcrun swiftc` (needs the Xcode Command Line Tools: `xcode-select --install`) and starts it. macOS then asks for **Accessibility** permission for the app that runs the server (Terminal, for example): allow it in System Settings > Privacy & Security > Accessibility and restart the server. The tab shows what is going on (ready, preparing, permission missing). In `npm run demo`, on other systems, without a pairing code or with `TRACKPAD=fake`, a virtual pointer moves in the preview and nothing happens on the Mac.
 
 ## Study mate (순공 timer)
 
