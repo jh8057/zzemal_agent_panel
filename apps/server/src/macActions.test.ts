@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
-import { chooseMacExecutor, FakeMacExecutor, macCommand, parseMacTargets, RealMacExecutor, type RunFile } from './macActions.js';
+import {
+  chooseMacExecutor,
+  FakeMacExecutor,
+  MAC_CALL_TIMEOUT_MS,
+  macCommand,
+  parseMacTargets,
+  RealMacExecutor,
+  SHORTCUT_TIMEOUT_MS,
+  type RunFile,
+} from './macActions.js';
 import { McpHub } from './mcp.js';
 import { loadPanelConfig, parsePanelConfig } from './panel.js';
 import { fileURLToPath } from 'node:url';
@@ -112,6 +121,18 @@ describe('real Mac executor', () => {
     expect(res.isError).toBe(true);
     expect(res.lines[0]).toContain('Unable to find application');
     await hub.close();
+  });
+
+  it('lets a slow Shortcut finish instead of timing out in the hub', async () => {
+    const run: RunFile = (_file, _args, timeoutMs) => new Promise((r) => setTimeout(r, Math.min(timeoutMs, 300)));
+    const hub = new McpHub(parsePanelConfig({ servers, buttons: [] }).servers, {
+      macExecutor: new RealMacExecutor(run),
+      timeoutMs: 100,
+      callTimeoutMs: 2000,
+    });
+    expect((await hub.call('mac', 'run_shortcut', { name: 'focus' })).isError).toBe(false);
+    await hub.close();
+    expect(MAC_CALL_TIMEOUT_MS).toBeGreaterThan(SHORTCUT_TIMEOUT_MS);
   });
 
   it('is real only on macOS, with pairing on, outside demo mode', () => {

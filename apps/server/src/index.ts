@@ -13,8 +13,8 @@ import { loadRootEnv } from './env.js';
 import { loadPanelConfig } from './panel.js';
 import { McpHub } from './mcp.js';
 import { EventStore } from './events.js';
-import { Pairing } from './pairing.js';
-import { chooseMacExecutor, RealMacExecutor } from './macActions.js';
+import { loadSessionSecret, Pairing } from './pairing.js';
+import { chooseMacExecutor, MAC_CALL_TIMEOUT_MS, RealMacExecutor } from './macActions.js';
 import { startFakeEvents } from './fakeEvents.js';
 
 loadRootEnv(); // repo-root .env (git-ignored); shell variables still win
@@ -55,14 +55,19 @@ if (demo) {
 const pairingCode = demo ? undefined : process.env.PANEL_PAIRING_CODE?.trim() || undefined;
 if (!pairingCode && !demo) console.warn('PANEL_PAIRING_CODE is not set: anyone on the network can use the panel and the trackpad.');
 else if (pairingCode && (pairingCode === 'change-me' || pairingCode.length < 6)) console.warn('PANEL_PAIRING_CODE is the example value or very short: pick your own, 6 characters or more.');
-const pairing = new Pairing(pairingCode);
+// Session cookies are signed with a random secret kept in data/ (git-ignored), so paired devices survive restarts.
+const pairing = new Pairing(
+  pairingCode,
+  Date.now,
+  pairingCode ? loadSessionSecret(fileURLToPath(new URL('../../../data/session-secret', import.meta.url))) : undefined,
+);
 
 // Mac quick actions: real `open` / `shortcuts` on macOS once pairing is on, otherwise a fake that says why.
 const macExecutor = chooseMacExecutor({ platform: process.platform, demo, paired: pairing.enabled, setting: process.env.MAC_EXECUTOR });
 console.log(`Mac quick actions: ${macExecutor instanceof RealMacExecutor ? 'real (open, shortcuts)' : 'fake'}`);
 
 // MCP servers for the buttons (connected on first use).
-const mcp = new McpHub(panel.servers, { macExecutor });
+const mcp = new McpHub(panel.servers, { macExecutor, callTimeoutMs: MAC_CALL_TIMEOUT_MS });
 
 const app = createApp({ webRoot, panel, events, mcp, mcpToken, study, pairing });
 

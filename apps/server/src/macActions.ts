@@ -16,6 +16,12 @@ export interface MacExecutor {
   run(action: MacAction): Promise<string>;
 }
 
+/** How long `open` and `shortcuts run` may take. */
+export const OPEN_TIMEOUT_MS = 10_000;
+export const SHORTCUT_TIMEOUT_MS = 60_000;
+/** Tool-call timeout for the hub: longer than any action, so a slow Shortcut is reported by the executor, not cut off while it keeps running. */
+export const MAC_CALL_TIMEOUT_MS = SHORTCUT_TIMEOUT_MS + 5_000;
+
 const DONE = { open_url: '열었어요', open_app: '실행했어요', run_shortcut: '실행했어요' } as const;
 
 /** Records what would run and changes nothing. `why` says on the card why nothing happened. */
@@ -61,7 +67,7 @@ export class RealMacExecutor implements MacExecutor {
   async run(action: MacAction): Promise<string> {
     const { file, args } = macCommand(action);
     try {
-      await this.run_(file, args, action.kind === 'run_shortcut' ? 60_000 : 10_000);
+      await this.run_(file, args, action.kind === 'run_shortcut' ? SHORTCUT_TIMEOUT_MS : OPEN_TIMEOUT_MS);
     } catch (err) {
       throw new Error(`${action.value}: ${err instanceof Error ? err.message : String(err)}`);
     }
