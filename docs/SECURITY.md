@@ -13,7 +13,7 @@ Design notes on what the panel may do, who may ask it, and what is still open. T
 ## Pairing
 
 - With `PANEL_PAIRING_CODE` set, every iPad route (`/api/*` except health, pairing and the Claude Code hooks, plus the trackpad WebSocket) answers `401 not_paired` until the device has paired once.
-- Pairing (`POST /api/pair`) compares the code in constant time and sets `panel_session`, an HMAC of the code: HttpOnly (page scripts cannot read it), SameSite=Strict (other sites cannot make the iPad send it), no Secure flag because the panel is plain HTTP on the LAN. Changing the code signs every device out.
+- Pairing (`POST /api/pair`) compares the code in constant time and sets `panel_session`, an HMAC of the code under a random server secret (`data/session-secret`, created on first run, mode 600), so a cookie cannot be computed from a guessed code: HttpOnly (page scripts cannot read it), SameSite=Strict (other sites cannot make the iPad send it), no Secure flag because the panel is plain HTTP on the LAN. Changing the code signs every device out.
 - Five wrong codes in a row lock pairing for a minute.
 - Without a code the server warns at start and is open to anyone on the network. Real Mac executors should only run with a code set.
 
