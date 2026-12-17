@@ -8,7 +8,7 @@ Design notes on what the panel may do, who may ask it, and what is still open. T
 - **Buttons call MCP tools on an allow list.** `panel.config.json` names each MCP server and the tools it may call (`allow`). A button whose tool is not on its server's list is refused when the config loads, so a bad config stops the server instead of adding a button.
 - **Risky tools ask first.** A tool is risky when the config lists it under `risky`, or when the MCP server marks it with `destructiveHint`. The server answers `409 needsConfirm` until the iPad sends the press again with `confirm: true`, so the confirmation is enforced on the server, not only in the UI.
 - **Fail closed.** If the server cannot connect to an MCP server to read its tool hints, the button does not run.
-- **Mac quick actions take names, not paths.** The `mac-actions` tools (`open_url`, `open_app`, `run_shortcut`) accept only names listed under `targets` in the config. The iPad never sends a URL, an app path or a shortcut body. In Phase 1 the executor is fake and only records what it would do.
+- **Mac quick actions take names, not paths.** The `mac-actions` tools (`open_url`, `open_app`, `run_shortcut`) accept only names listed under `targets` in the config. The iPad never sends a URL, an app path or a shortcut body. On macOS the real executor runs only `/usr/bin/open` and `/usr/bin/shortcuts` through `execFile` (no shell), with the configured value as one argument; values may not start with `-`. It is used only when a pairing code is set; otherwise the executor is fake.
 
 ## Pairing
 
@@ -37,4 +37,4 @@ Design notes on what the panel may do, who may ask it, and what is still open. T
 ## Known gaps
 
 - **Transport.** Plain HTTP on the LAN. Fine for fake data; for real use, keep it on the home network and consider a local TLS proxy.
-- **Real executors.** Real `open`, Shortcuts and input injection land in Phase 2, behind pairing, and keep the same allow lists and name-only targets.
+- **Real executors.** Mac quick actions are real on macOS behind pairing. Real trackpad input is backlog R4, also behind pairing.
