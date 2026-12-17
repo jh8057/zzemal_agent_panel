@@ -5,7 +5,7 @@ import { parseMacTargets, type MacTargets } from './macActions.js';
 export type PanelButton = {
   id: string;
   label: string;
-  /** `server/tool`, for example `fake/briefing`. */
+  /** `server/tool`, for example `mac/open_app`. */
   tool: string;
   /** Fixed arguments for the tool. The iPad never sends arguments of its own. */
   args?: Record<string, unknown>;
@@ -14,7 +14,7 @@ export type PanelButton = {
 
 /** How to reach an MCP server. */
 export type ServerConfig = (
-  /** In-process server: "fake" (Phase 1 demo tools) or "mac-actions" (with `targets`). Tests can register others. */
+  /** In-process server: "mac-actions" (with `targets`). Tests can register others. */
   | { builtin: string; targets?: MacTargets }
   | {
       command: string;
@@ -42,7 +42,7 @@ export function splitTool(tool: string): { server: string; name: string } {
   return { server: tool.slice(0, i), name: tool.slice(i + 1) };
 }
 
-function parseServer(name: string, raw: unknown): ServerConfig {
+function parseServer(name: string, raw: unknown, builtins: readonly string[]): ServerConfig {
   const where = `panel config: servers.${name}`;
   if (!NAME.test(name)) throw new Error(`${where}: name must be letters, digits, "_", "-" or "."`);
   if (!isObject(raw)) throw new Error(`${where} must be an object`);
@@ -55,9 +55,9 @@ function parseServer(name: string, raw: unknown): ServerConfig {
   }
   const lists = risky === undefined ? { allow } : { allow, risky };
   if (builtin !== undefined) {
-    if (builtin === 'fake') return { builtin, ...lists };
     if (builtin === 'mac-actions') return { builtin, targets: parseMacTargets(targets, `${where}.targets`), ...lists };
-    throw new Error(`${where}.builtin must be "fake" or "mac-actions"`);
+    if (typeof builtin === 'string' && builtins.includes(builtin)) return { builtin, ...lists };
+    throw new Error(`${where}.builtin must be one of: ${['mac-actions', ...builtins].join(', ')}`);
   }
   if (typeof command !== 'string' || !command.trim()) throw new Error(`${where} needs "command" or "builtin"`);
   if (args !== undefined && !(Array.isArray(args) && args.every((a) => typeof a === 'string'))) {
@@ -70,12 +70,13 @@ function parseServer(name: string, raw: unknown): ServerConfig {
 }
 
 /** Validates raw JSON from `panel.config.json`. Throws with a readable message on bad input. */
-export function parsePanelConfig(raw: unknown): PanelConfig {
+export function parsePanelConfig(raw: unknown, options: { builtins?: readonly string[] } = {}): PanelConfig {
+  const builtins = options.builtins ?? [];
   if (!isObject(raw) || !Array.isArray(raw.buttons)) throw new Error('panel config: "buttons" must be an array');
   const rawServers = raw.servers ?? {};
   if (!isObject(rawServers)) throw new Error('panel config: "servers" must be an object');
   const servers: Record<string, ServerConfig> = {};
-  for (const [name, s] of Object.entries(rawServers)) servers[name] = parseServer(name, s);
+  for (const [name, s] of Object.entries(rawServers)) servers[name] = parseServer(name, s, builtins);
 
   const seen = new Set<string>();
   const buttons = raw.buttons.map((b, i): PanelButton => {

@@ -23,10 +23,10 @@ Screenshots come from `node scripts/screenshots.mjs` against a running demo (nee
 
 ## What it does (planned MVP)
 
-- **Panel tab**: a 순공 timer, then a grid of buttons defined in one config file. Each button calls an MCP tool through the panel server.
+- **Panel tab**: a 순공 timer, then a grid of buttons defined in one config file (focus mode, music, VS Code, Terminal, notes and so on). Each button calls an MCP tool through the panel server.
 - **Activity tab**: live agent sessions (SSE): a card per session saying whether it is working, needs you or is done, and a conversation feed (request → steps → answer), plus approve / reject cards for risky actions (human in the loop).
 - **Trackpad tab**: the iPad as a mouse and keyboard for the Mac (fake receiver in Phase 1).
-- **Dashboard tab**: clock, today's 순공 and AI session time, today's schedule, last night's build results. The iPad falls back to this tab when nobody touches it.
+- **Dashboard tab**: clock, today's 순공 and AI session time, and the last 7 days. The iPad falls back to this tab when nobody touches it.
 
 ## Architecture
 
@@ -49,7 +49,7 @@ The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.jso
 
 ```json
 "servers": {
-  "fake": { "builtin": "fake", "allow": ["briefing", "stop_all"], "risky": ["stop_all"] },
+  "mac": { "builtin": "mac-actions", "allow": ["open_url", "open_app", "run_shortcut"], "targets": { "apps": { "notes": "Notes" } } },
   "lamp": { "command": "node", "args": ["path/to/lamp-server.js"], "env": ["LAMP_HOST"], "allow": ["set_color"] }
 }
 ```
@@ -58,13 +58,12 @@ The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.jso
 - `risky` tools need a confirm step: the iPad shows a confirm card, and the server answers `409 needsConfirm` until the call carries `{ "confirm": true }`. Tools that declare the MCP `destructiveHint` annotation are treated as risky too.
 - A stdio server (`command`, `args`) is started on first use and stopped when the panel server stops. It gets only `PATH`, `HOME` and the variables named in `env`; put their values in `.env`, never in config.
 - `builtin: "mac-actions"` opens things on the Mac without any AI in the loop: tools `open_url`, `open_app` and `run_shortcut` (a macOS Shortcut). Each takes a **name** from the server's `targets` (`urls`, `apps`, `shortcuts`), never a raw URL, path or command, so neither a button nor an agent can open anything that is not listed. URLs must be `http(s)`. In Phase 1 a fake executor only records what would run; the real one comes with the Mac mini (Phase 2).
-- `builtin: "fake"` is the Phase 1 MCP server inside the panel server (fake briefing, build status, records, mood lamp, focus timer and stop all), reached over a real MCP connection in memory.
 
 ## Activity
 
 The server stores agent tool calls in SQLite (`data/panel.sqlite`, git-ignored; override with `PANEL_DB`) using Node's built-in `node:sqlite`, so Node 22.13 or newer is needed (Node prints an "experimental" warning for it; that is expected). `GET /api/events` lists recent calls and `GET /api/events/stream` is a Server-Sent Events stream: one `snapshot` (the 50 newest calls plus every call still running or waiting for approval, newest first), then an `event` each time a call starts or changes. Panel button presses are recorded too, as agent `panel`.
 
-The Activity tab groups rows into conversations. At the top, one card per recent session (or agent) shows its state (**작업 중** working, **확인 필요** needs you, **완료** done, **실패** failed, **대기** idle), the current request and what it is doing now. Below, a feed of turns: the request, what it is doing now, a summary (time taken, how many edits / commands / reads / web calls, the files it changed, real failures) and the answer. Raw tool calls stay folded under "단계 N개 모두 보기" (plain-language title, raw command in small type, result, duration). Long messages are clamped until tapped. Steps still "running" after 30 minutes count as idle. In Phase 1 a fake generator adds a call every few seconds; fake approval requests are rejected after a minute so they do not pile up. Set `FAKE_EVENTS=0` to turn it off.
+The Activity tab groups rows into conversations. At the top, one card per recent session (or agent) shows its state (**작업 중** working, **확인 필요** needs you, **완료** done, **실패** failed, **대기** idle), the current request and what it is doing now. Below, a feed of turns: the request, what it is doing now, a summary (time taken, how many edits / commands / reads / web calls, the files it changed, real failures) and the answer. Raw tool calls stay folded under "단계 N개 모두 보기" (plain-language title, raw command in small type, result, duration). Long messages are clamped until tapped. Steps still "running" after 30 minutes count as idle. A normal run shows only real activity (Claude Code hooks, agents using the panel MCP server, button presses). Made-up activity runs only in `npm run demo`.
 
 ## Panel MCP server (for agents)
 
@@ -79,7 +78,7 @@ Set `PANEL_MCP_TOKEN` in `.env`; agents then send `Authorization: Bearer <token>
 claude mcp add --transport http panel http://<panel>:8787/mcp --header "Authorization: Bearer <token>"
 ```
 
-Approval cards on the Activity tab have **허용** / **거부** buttons (`POST /api/approvals/:id` with `{ "decision": "allow" | "reject" }`), for agent requests and for the fake ones alike.
+Approval cards on the Activity tab have **허용** / **거부** buttons (`POST /api/approvals/:id` with `{ "decision": "allow" | "reject" }`), for agent requests and for the made-up ones in demo mode.
 
 ## Claude Code activity (real data)
 
@@ -93,7 +92,7 @@ The hooks POST to `POST /api/hooks/claude` (same bearer token as `/mcp`). Rows c
 - `Notification` logs "Claude needs you" (kind `notice`), which shows the session as **확인 필요**.
 - `Stop` logs Claude's last answer (kind `reply`): `last_assistant_message` when Claude Code sends it, otherwise the last main-thread message read from the tail of `transcript_path` (only `.jsonl` files under `~/.claude` are read). It and `SessionEnd` also close steps that never finished. Steps still running after 30 minutes are closed by a sweep every minute.
 
-Full tool outputs and file contents are not stored; requests and answers are kept up to 1500 characters. The panel always answers with an empty 200, so it only watches: it never blocks or changes a tool call, and if the panel is down Claude Code carries on. Calls to the panel's own `show_card` / `request_approval` are skipped because they already log themselves. Set `FAKE_EVENTS=0` so the fake generator does not mix with real calls.
+Full tool outputs and file contents are not stored; requests and answers are kept up to 1500 characters. The panel always answers with an empty 200, so it only watches: it never blocks or changes a tool call, and if the panel is down Claude Code carries on. Calls to the panel's own `show_card` / `request_approval` are skipped because they already log themselves.
 
 ## Trackpad
 
@@ -109,7 +108,7 @@ AI session time is worked out from activity events: for each session (or each ag
 
 ## Dashboard
 
-The Dashboard tab shows a large centred clock (a greeting by time of day, a bar that fills each minute) and the date (the iPad's own time zone), today's schedule, last night's build results and a records summary, from `GET /api/dashboard` (fake data in Phase 1, refreshed every 5 minutes). After 3 minutes without a touch the panel returns to this tab. When a new approval request arrives over the live stream, the panel jumps to the Activity tab and highlights that request, whatever tab is open; requests already waiting when the iPad connects do not pull the screen away.
+The Dashboard tab shows a large centred clock (a greeting by time of day, a bar that fills each minute), the date (the iPad's own time zone) and the study strip. It shows only real data: there are no placeholder cards. After 3 minutes without a touch the panel returns to this tab. When a new approval request arrives over the live stream, the panel jumps to the Activity tab and highlights that request, whatever tab is open; requests already waiting when the iPad connects do not pull the screen away.
 
 ## Configuration and secrets
 

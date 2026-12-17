@@ -15,6 +15,17 @@ Top unchecked item first. Up to 4 items per night, each as its own PR. Phase 1 u
 - [x] 9. (PR #11) Study mate (extra): a 순공 timer with start / pause / stop on the Panel tab and a large running clock on the Dashboard, today's total and a simple week view, sessions stored in SQLite and kept across restarts. Also show today's AI session time: how long agent sessions were open, worked out from activity events (first to last event per agent, with gaps over 10 minutes splitting a session), and later from explicit session start / end events sent through the item 6 MCP server. Phase 1 uses the fake event generator.
 - [x] 10. (PR #12) Demo mode and docs: one-command demo with fake data, English README with screenshots or GIF, design notes on permissions and security.
 
+## Make it real (owner's direction, 2026-12-17)
+
+Goal: something the owner can use every day instead of a demo. Direction: study mate + helper for controlling the Mac + AI work worth showing in a portfolio. Fake data stays only in `npm run demo`.
+
+- [ ] R1. Remove fake data from normal runs: drop the fake MCP server and its six buttons, the made-up dashboard cards (schedule, builds, records) and `/api/dashboard`, and run the fake activity generator only in demo mode. Panel buttons become real Mac actions.
+- [ ] R2. Pairing: when `PANEL_PAIRING_CODE` is set, the iPad enters it once and gets a session cookie; every iPad route (`/api/*` except hooks, and the trackpad WebSocket) needs it. Required before real executors are turned on.
+- [ ] R3. Real Mac quick actions: `open` for URLs and apps and `shortcuts run` for Shortcuts on macOS (fixed argv, no shell), fake executor kept for tests and other systems.
+- [ ] R4. Real trackpad on macOS: a helper that posts pointer, scroll and key events (needs Accessibility permission), fake receiver kept for tests and other systems.
+- [ ] R5. Study tools for agents: `study_status`, `study_start`, `study_stop` and a daily report on the panel MCP server, so Claude Code can read and drive the 순공 timer (AI part for the portfolio).
+- [ ] R6. Explicit AI session start / end through the panel MCP server (from item 9).
+
 ## Phase 2 (needs the Mac mini)
 
 Nightly runs skip these (2026-12-18): each needs the Mac mini, the iPad, ESP32 hardware, another repository, or the owner's yes on cost. Phase 1 is done.

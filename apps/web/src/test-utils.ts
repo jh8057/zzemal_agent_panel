@@ -31,15 +31,6 @@ export const ev = (id: number, over: Partial<ActivityEvent> = {}): ActivityEvent
   ...over,
 });
 
-export const dashboard = {
-  schedule: [{ time: '10:00', title: '스탠드업' }],
-  builds: [
-    { name: 'agent-panel', status: 'ok', duration: '2분 14초', finishedAt: '2026-12-14T17:00:00Z' },
-    { name: 'esp32-lamp', status: 'error', duration: '1분 31초', finishedAt: '2026-12-14T18:00:00Z' },
-  ],
-  records: { count: 12, topTag: '#작업', last: '어제 23:10' },
-};
-
 export const study = {
   state: 'idle',
   at: '2026-12-15T00:00:00Z',
@@ -51,6 +42,6 @@ export const study = {
 
 /** fetch mock that answers the panel's API routes with fake data. */
 export const apiFetch = async (url: string) => {
-  const body = url === '/api/panel' ? { buttons: [] } : url === '/api/dashboard' ? dashboard : url.startsWith('/api/study') ? study : { ok: true };
+  const body = url === '/api/panel' ? { buttons: [] } : url.startsWith('/api/study') ? study : { ok: true };
   return new Response(JSON.stringify(body), { status: 200 });
 };

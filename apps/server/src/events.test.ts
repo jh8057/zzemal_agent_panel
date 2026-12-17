@@ -6,6 +6,8 @@ import { createApp } from './app.js';
 import { EventStore, type ActivityEvent } from './events.js';
 import { startFakeEvents } from './fakeEvents.js';
 import { parsePanelConfig } from './panel.js';
+import { McpHub } from './mcp.js';
+import { createFakeMcpServer } from './__fixtures__/fakeMcp.js';
 
 const fixed = () => new Date('2026-12-15T00:00:00Z');
 
@@ -97,14 +99,15 @@ describe('fake event generator', () => {
 });
 
 describe('events API', () => {
-  const panel = parsePanelConfig({
-    servers: { fake: { builtin: 'fake', allow: ['mood_lamp'] } },
-    buttons: [{ id: 'lamp', label: '무드등', tool: 'fake/mood_lamp' }],
-  });
+  const panel = parsePanelConfig(
+    { servers: { fake: { builtin: 'fake', allow: ['mood_lamp'] } }, buttons: [{ id: 'lamp', label: '무드등', tool: 'fake/mood_lamp' }] },
+    { builtins: ['fake'] },
+  );
 
   it('records button presses as activity events', async () => {
     const events = new EventStore(':memory:', fixed);
-    const app = createApp({ panel, events, now: fixed });
+    const mcp = new McpHub(panel.servers, { builtins: { fake: () => createFakeMcpServer(fixed) } });
+    const app = createApp({ panel, events, now: fixed, mcp });
     await app.request('/api/actions/lamp', { method: 'POST' });
     const body = await (await app.request('/api/events')).json();
     expect(body.events).toHaveLength(1);

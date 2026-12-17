@@ -2,7 +2,6 @@ import { Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { streamSSE } from 'hono/streaming';
 import { EventStore } from './events.js';
-import { fakeDashboard } from './dashboard.js';
 import { aiWindowStart, StudyStore } from './study.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { McpHub } from './mcp.js';
@@ -43,7 +42,7 @@ export const VERSION = '0.1.0';
 export function createApp(options: AppOptions = {}) {
   const now = options.now ?? (() => new Date());
   const panel = options.panel ?? { servers: {}, buttons: [] };
-  const mcp = options.mcp ?? new McpHub(panel.servers, { now });
+  const mcp = options.mcp ?? new McpHub(panel.servers);
   const events = options.events ?? new EventStore(':memory:', now);
   const study = options.study ?? new StudyStore(':memory:', now);
   const pingMs = options.pingMs ?? 25_000;
@@ -58,8 +57,6 @@ export function createApp(options: AppOptions = {}) {
   app.get('/api/health', (c) =>
     c.json({ ok: true, version: VERSION, time: now().toISOString() }),
   );
-
-  app.get('/api/dashboard', (c) => c.json(fakeDashboard(now())));
 
   // 순공 timer and today's AI session time (from activity events around today; aiTime clips to today).
   const studySummary = () => study.summary(events.since(aiWindowStart(now())));

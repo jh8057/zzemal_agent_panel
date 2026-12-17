@@ -27,9 +27,14 @@ describe('mac-actions config', () => {
     expect(() => parseMacTargets({ shortcuts: { x: 'a\nb' } }, 't')).toThrow(/control/);
   });
 
-  it('loads the repo config with three Mac buttons', () => {
+  it('loads the repo config: every button names a configured Mac target', () => {
     const config = loadPanelConfig(fileURLToPath(new URL('../../../panel.config.json', import.meta.url)));
-    expect(config.buttons.filter((b) => b.tool.startsWith('mac/')).map((b) => b.label)).toEqual(['유튜브 뮤직', 'VS Code', '집중 모드']);
+    const mac = config.servers.mac as { targets: Record<string, Record<string, string>> };
+    const list = { open_url: 'urls', open_app: 'apps', run_shortcut: 'shortcuts' } as const;
+    for (const b of config.buttons) {
+      const tool = b.tool.slice('mac/'.length) as keyof typeof list;
+      expect(Object.keys(mac.targets[list[tool]] ?? {})).toContain(b.args?.name);
+    }
   });
 });
 
