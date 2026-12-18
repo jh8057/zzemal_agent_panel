@@ -44,7 +44,8 @@ export class StudyStore {
       stopped TEXT
     );
     CREATE TABLE IF NOT EXISTS ai_sessions (
-      id TEXT PRIMARY KEY,
+      row INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL,
       agent TEXT NOT NULL,
       title TEXT NOT NULL,
       started TEXT NOT NULL,
@@ -99,31 +100,38 @@ export class StudyStore {
    */
   startSession(s: { agent: string; title: string; id?: string }): AiSession {
     const id = s.id ?? `panel-${this.now().getTime().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
-    const open = this.session(id);
-    if (open && open.ended === null) return open;
-    const started = this.now().toISOString();
-    this.db
-      .prepare('INSERT INTO ai_sessions (id, agent, title, started) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET agent = excluded.agent, title = excluded.title, started = excluded.started, ended = NULL, summary = NULL')
-      .run(id, s.agent, s.title, started);
-    return this.session(id)!;
+    const open = this.openSession(id);
+    if (open) return open;
+    // A reused id after session_end starts a new block; the finished one stays as it was.
+    const { lastInsertRowid } = this.db
+      .prepare('INSERT INTO ai_sessions (id, agent, title, started) VALUES (?, ?, ?, ?)')
+      .run(id, s.agent, s.title, this.now().toISOString());
+    return this.sessionRow(Number(lastInsertRowid))!;
   }
 
-  /** Ends an open session. Undefined when there is no session with that id or it already ended. */
+  /** Ends the open session with this id. Undefined when none is open. */
   endSession(id: string, summary?: string): AiSession | undefined {
-    const open = this.session(id);
-    if (!open || open.ended !== null) return undefined;
-    this.db.prepare('UPDATE ai_sessions SET ended = ?, summary = ? WHERE id = ?').run(this.now().toISOString(), summary ?? null, id);
-    return this.session(id);
+    const open = this.openSession(id);
+    if (!open) return undefined;
+    this.db.prepare('UPDATE ai_sessions SET ended = ?, summary = ? WHERE row = ?').run(this.now().toISOString(), summary ?? null, open.row);
+    return this.sessionRow(open.row);
   }
 
-  session(id: string): AiSession | undefined {
-    return this.db.prepare('SELECT id, agent, title, started, ended, summary FROM ai_sessions WHERE id = ?').get(id) as AiSession | undefined;
+  /** The open session with this id, if any. */
+  openSession(id: string): AiSession | undefined {
+    return this.db
+      .prepare(`SELECT ${SESSION_COLS} FROM ai_sessions WHERE id = ? AND ended IS NULL ORDER BY row DESC LIMIT 1`)
+      .get(id) as AiSession | undefined;
+  }
+
+  private sessionRow(row: number): AiSession | undefined {
+    return this.db.prepare(`SELECT ${SESSION_COLS} FROM ai_sessions WHERE row = ?`).get(row) as AiSession | undefined;
   }
 
   /** Sessions that were open at some point since `fromIso`. */
   sessionsSince(fromIso: string): AiSession[] {
     return this.db
-      .prepare('SELECT id, agent, title, started, ended, summary FROM ai_sessions WHERE ended IS NULL OR ended >= ? ORDER BY started')
+      .prepare(`SELECT ${SESSION_COLS} FROM ai_sessions WHERE ended IS NULL OR ended >= ? ORDER BY started`)
       .all(fromIso) as AiSession[];
   }
 
@@ -177,7 +185,10 @@ export class StudyStore {
   }
 }
 
-export type AiSession = { id: string; agent: string; title: string; started: string; ended: string | null; summary: string | null };
+/** One block of an AI session; an id that is started again after session_end gets a new row. */
+export type AiSession = { row: number; id: string; agent: string; title: string; started: string; ended: string | null; summary: string | null };
+
+const SESSION_COLS = 'row, id, agent, title, started, ended, summary';
 
 /** An open declared session stops counting this long after it started, in case the agent never ends it. */
 export const AI_SESSION_MAX_MS = 12 * 3600_000;

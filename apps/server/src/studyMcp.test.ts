@@ -133,6 +133,23 @@ describe('AI sessions declared over MCP', () => {
     expect(again.isError).toBe(true);
   });
 
+  it('keeps a finished session when its id is started again', async () => {
+    const c = clock(at(9));
+    const study = new StudyStore(':memory:', c.now);
+    const app = createApp({ now: c.now, study, sweepMs: 0 });
+    const agent = await agentFor(app);
+    clients.push(agent);
+    await agent.callTool({ name: 'session_start', arguments: { title: '오전', session: 'cc-2' } });
+    c.set(at(10));
+    await agent.callTool({ name: 'session_end', arguments: { session: 'cc-2', summary: '오전 정리' } });
+    c.set(at(11));
+    await agent.callTool({ name: 'session_start', arguments: { title: '오전', session: 'cc-2' } });
+    c.set(at(11, 30));
+    const end = await agent.callTool({ name: 'session_end', arguments: { session: 'cc-2' } });
+    expect(end.structuredContent).toEqual({ id: 'cc-2', minutes: 30 });
+    expect((await (await app.request('/api/study')).json()).ai).toEqual({ todayMs: 90 * MIN, sessions: 2, open: 0 });
+  });
+
   it('makes up an id, and stops counting a session nobody ended after 12 hours', async () => {
     const c = clock(at(0, 0, 18));
     const study = new StudyStore(':memory:', c.now);

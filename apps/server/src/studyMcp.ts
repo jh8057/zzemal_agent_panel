@@ -156,7 +156,7 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
       description:
         'Marks the start of an AI work session, counted in today\'s AI session time on the iPad until session_end. ' +
         "Pass your own session id (for Claude Code, its session id) so this session and your logged activity count once. " +
-        'Calling it again with the id of an open session returns that session.',
+        'Calling it again with the id of an open session returns that session; after session_end the same id starts a new block.',
       inputSchema: {
         title: z.string().min(1).max(200).describe('What the session is about, in one line'),
         session: z.string().min(1).max(120).optional().describe('Your session id; one is made up when left out'),
