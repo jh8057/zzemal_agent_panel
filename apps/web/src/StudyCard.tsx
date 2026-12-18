@@ -55,7 +55,9 @@ export function StudyStrip({ study }: { study: LiveStudy | null }) {
       <div className="strip-stat">
         <span className="strip-label">AI 세션</span>
         <strong>{duration(study.ai.todayMs)}</strong>
-        <span className="strip-sub">{study.ai.sessions}회</span>
+        <span className="strip-sub">
+          {study.ai.sessions}회{study.ai.open ? ` · 진행 중 ${study.ai.open}` : ''}
+        </span>
       </div>
       <ol className="week-bars" aria-label="최근 7일 순공">
         {study.week.map((d, i) => {

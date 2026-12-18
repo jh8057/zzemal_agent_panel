@@ -35,6 +35,8 @@ describe('panel MCP server', () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       'request_approval',
+      'session_end',
+      'session_start',
       'show_card',
       'study_pause',
       'study_report',
@@ -127,7 +129,7 @@ describe('panel MCP server', () => {
     await expect(agentFor(app)).rejects.toThrow();
     const client = await agentFor(app, 'test-token');
     clients.push(client);
-    expect((await client.listTools()).tools).toHaveLength(7);
+    expect((await client.listTools()).tools).toHaveLength(9);
   });
 });
 

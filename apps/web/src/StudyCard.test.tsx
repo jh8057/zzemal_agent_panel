@@ -93,6 +93,12 @@ describe('study mate', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('shows AI sessions still open on the dashboard strip', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ ...idle, ai: { ...idle.ai, open: 1 } })));
+    render(<Harness />);
+    expect(await screen.findByRole('region', { name: '스터디 메이트' })).toHaveTextContent('2회 · 진행 중 1');
+  });
+
   it('shows an error when the timer cannot load', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ nope: true }, 500)));
     render(<Harness />);

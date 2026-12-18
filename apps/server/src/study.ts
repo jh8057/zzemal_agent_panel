@@ -16,7 +16,8 @@ export type StudySummary = {
   todayMs: number;
   /** Last 7 days, oldest first, today last. */
   week: DayTotal[];
-  ai: { todayMs: number; sessions: number };
+  /** `open`: sessions an agent started over MCP and has not ended yet. */
+  ai: { todayMs: number; sessions: number; open: number };
 };
 
 type Segment = { start: number; end: number | null };
@@ -41,6 +42,14 @@ export class StudyStore {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       started TEXT NOT NULL,
       stopped TEXT
+    );
+    CREATE TABLE IF NOT EXISTS ai_sessions (
+      id TEXT PRIMARY KEY,
+      agent TEXT NOT NULL,
+      title TEXT NOT NULL,
+      started TEXT NOT NULL,
+      ended TEXT,
+      summary TEXT
     );
     CREATE TABLE IF NOT EXISTS study_segments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -84,6 +93,40 @@ export class StudyStore {
     this.db.prepare('INSERT INTO study_segments (run, start, "end") VALUES (?, ?, ?)').run(run, start.toISOString(), end.toISOString());
   }
 
+  /**
+   * Starts an AI session an agent declared over MCP, or returns the open one with the same id.
+   * Pass the agent's own session id (e.g. Claude Code's) so its activity and this session count once.
+   */
+  startSession(s: { agent: string; title: string; id?: string }): AiSession {
+    const id = s.id ?? `panel-${this.now().getTime().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+    const open = this.session(id);
+    if (open && open.ended === null) return open;
+    const started = this.now().toISOString();
+    this.db
+      .prepare('INSERT INTO ai_sessions (id, agent, title, started) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET agent = excluded.agent, title = excluded.title, started = excluded.started, ended = NULL, summary = NULL')
+      .run(id, s.agent, s.title, started);
+    return this.session(id)!;
+  }
+
+  /** Ends an open session. Undefined when there is no session with that id or it already ended. */
+  endSession(id: string, summary?: string): AiSession | undefined {
+    const open = this.session(id);
+    if (!open || open.ended !== null) return undefined;
+    this.db.prepare('UPDATE ai_sessions SET ended = ?, summary = ? WHERE id = ?').run(this.now().toISOString(), summary ?? null, id);
+    return this.session(id);
+  }
+
+  session(id: string): AiSession | undefined {
+    return this.db.prepare('SELECT id, agent, title, started, ended, summary FROM ai_sessions WHERE id = ?').get(id) as AiSession | undefined;
+  }
+
+  /** Sessions that were open at some point since `fromIso`. */
+  sessionsSince(fromIso: string): AiSession[] {
+    return this.db
+      .prepare('SELECT id, agent, title, started, ended, summary FROM ai_sessions WHERE ended IS NULL OR ended >= ? ORDER BY started')
+      .all(fromIso) as AiSession[];
+  }
+
   summary(events: ActivityEvent[] = []): StudySummary {
     const now = this.now();
     const t = now.getTime();
@@ -112,7 +155,7 @@ export class StudyStore {
         )
       : 0;
 
-    return { state: this.state(), at: now.toISOString(), runMs, todayMs: week[6].ms, week, ai: aiTime(events, today, now) };
+    return { state: this.state(), at: now.toISOString(), runMs, todayMs: week[6].ms, week, ai: aiTime(events, today, now, AI_GAP_MS, this.sessionsSince(addDays(today, -1).toISOString())) };
   }
 
   close() {
@@ -134,6 +177,11 @@ export class StudyStore {
   }
 }
 
+export type AiSession = { id: string; agent: string; title: string; started: string; ended: string | null; summary: string | null };
+
+/** An open declared session stops counting this long after it started, in case the agent never ends it. */
+export const AI_SESSION_MAX_MS = 12 * 3600_000;
+
 /** Activity gaps longer than this end an AI session. */
 export const AI_GAP_MS = 10 * 60_000;
 
@@ -145,11 +193,27 @@ export const aiWindowStart = (now: Date) => new Date(startOfDay(now).getTime() -
 
 /**
  * Time AI sessions were open today, from activity events: per session (or per agent when there is no session id),
- * from the first to the last event, split wherever nothing happened for more than `gapMs`.
+ * from the first to the last event, split wherever nothing happened for more than `gapMs`, plus sessions an agent
+ * declared with `session_start` / `session_end`.
  * Panel button presses are not AI work and are left out.
  */
-export function aiTime(events: ActivityEvent[], dayStart: Date, now: Date, gapMs = AI_GAP_MS): { todayMs: number; sessions: number } {
+export function aiTime(
+  events: ActivityEvent[],
+  dayStart: Date,
+  now: Date,
+  gapMs = AI_GAP_MS,
+  declared: AiSession[] = [],
+): { todayMs: number; sessions: number; open: number } {
   const groups = new Map<string, { start: number; end: number }[]>();
+  // Sessions an agent declared over MCP count from start to end (or now, up to AI_SESSION_MAX_MS), merged with
+  // activity that carries the same session id.
+  let open = 0;
+  for (const d of declared) {
+    const start = Date.parse(d.started);
+    const end = d.ended === null ? Math.min(now.getTime(), start + AI_SESSION_MAX_MS) : Date.parse(d.ended);
+    if (d.ended === null && now.getTime() < start + AI_SESSION_MAX_MS) open++;
+    groups.set(`s:${d.id}`, [...(groups.get(`s:${d.id}`) ?? []), { start, end }]);
+  }
   for (const e of events) {
     if (e.agent === 'panel') continue;
     const start = Date.parse(e.time);
@@ -182,5 +246,5 @@ export function aiTime(events: ActivityEvent[], dayStart: Date, now: Date, gapMs
     }
     flush();
   }
-  return { todayMs, sessions };
+  return { todayMs, sessions, open };
 }

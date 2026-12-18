@@ -75,6 +75,8 @@ The panel is also an MCP server, at `http://<panel>:8787/mcp` (Streamable HTTP).
 - `study_start`, `study_pause`, `study_stop` (`agent`): drive the 순공 timer, the same as the buttons on the Panel tab. Each change shows a card on the iPad ("claude: 순공 타이머 시작"), is logged in the Activity tab, and makes the iPad reload the timer at once.
 - `study_report` (optional `show_on_ipad`, `agent`): today's 순공 against the average of the past six days, the last 7 days' total, days studied and best day, and today's AI session time, as Korean lines plus the numbers. With `show_on_ipad` it also shows the report as a card. Read-only.
 
+- `session_start` (`title`, optional `session`, `agent`) and `session_end` (`session`, optional `summary`, `agent`): mark an AI work session explicitly. It counts in today's AI session time from start to end, through quiet gaps, and the Dashboard shows sessions still open ("진행 중 1"). Pass your own session id (Claude Code's) so the session and its logged activity count once. Ending one shows a card with its length and your summary. A session nobody ends stops counting 12 hours after it started.
+
 So Claude Code can answer "오늘 얼마나 공부했어?", start the timer when you sit down, or end a session with the day's report.
 
 Set `PANEL_MCP_TOKEN` in `.env`; agents then send `Authorization: Bearer <token>`. Without it the server warns at start and accepts any caller on the network. For example, in Claude Code:
@@ -111,7 +113,7 @@ On macOS, with `PANEL_PAIRING_CODE` set, input reaches the Mac through a small S
 
 The Panel tab starts with a 순공 timer: 시작 starts a study run, 일시정지 pauses it (paused time does not count), 계속 resumes, 정지 ends the run. The large clock shows the current run; under it are today's total study time and today's AI session time. Runs are stored in SQLite (`study_runs`, `study_segments` in the panel database), so a restart of the server keeps them, and the clock keeps ticking on the iPad between refreshes.
 
-AI session time is worked out from activity events: for each session (or each agent when an event has no session id), from the first to the last event, split wherever nothing happened for more than 10 minutes. Panel button presses are left out. The Dashboard shows a strip under the clock with today's 순공 (or the running clock), today's AI session time and count, and the last 7 days as small bars. API: `GET /api/study`, `POST /api/study/start|pause|stop`; "today" is the server's local day, and work that started before midnight counts for the part after it.
+AI session time is worked out from activity events: for each session (or each agent when an event has no session id), from the first to the last event, split wherever nothing happened for more than 10 minutes. Panel button presses are left out. The Dashboard shows a strip under the clock with today's 순공 (or the running clock), today's AI session time and count, and the last 7 days as small bars. API: `GET /api/study`, `POST /api/study/start|pause|stop`; "today" is the server's local day, and work that started before midnight counts for the part after it. Sessions an agent declares with `session_start` / `session_end` (see the panel MCP server) count from start to end.
 
 ## Dashboard
 

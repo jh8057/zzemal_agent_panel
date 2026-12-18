@@ -11,7 +11,7 @@ export type PanelMcpDeps = {
   cards: CardBus;
   /** How often to send progress while waiting, so clients that reset timeouts on progress keep waiting. */
   progressEveryMs?: number;
-  /** 순공 timer tools (study_status, study_start, study_pause, study_stop, study_report). */
+  /** 순공 timer tools (study_status, study_start, study_pause, study_stop, study_report) and AI sessions (session_start, session_end). */
   study?: Pick<StudyToolDeps, 'study' | 'summary'>;
 };
 

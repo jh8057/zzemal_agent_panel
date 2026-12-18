@@ -99,12 +99,12 @@ describe('aiTime', () => {
       ev(10, 8, { session: 'b' }),
       ev(10, 5, { agent: 'panel' }), // button presses are not AI work
     ];
-    expect(aiTime(events, at(0), at(12))).toEqual({ todayMs: 15 * MIN + 1 * MIN + 8 * MIN, sessions: 3 });
+    expect(aiTime(events, at(0), at(12))).toEqual({ todayMs: 15 * MIN + 1 * MIN + 8 * MIN, sessions: 3, open: 0 });
   });
 
   it('groups by agent when there is no session id', () => {
     const events = [ev(9, 0, { agent: 'nightly' }), ev(9, 6, { agent: 'nightly' }), ev(9, 3, { agent: 'home' }), ev(9, 9, { agent: 'home' })];
-    expect(aiTime(events, at(0), at(12))).toEqual({ todayMs: 12 * MIN, sessions: 2 });
+    expect(aiTime(events, at(0), at(12))).toEqual({ todayMs: 12 * MIN, sessions: 2, open: 0 });
   });
 });
 
@@ -139,6 +139,6 @@ describe('study API', () => {
     events.add({ agent: 'claude', tool: 'Read', input: 'f', session: 'last', time: at(0, 20).toISOString(), status: 'ok', durationMs: 2 * MIN });
 
     const body = await (await app.request('/api/study')).json();
-    expect(body.ai).toEqual({ todayMs: 7 * MIN, sessions: 3 });
+    expect(body.ai).toEqual({ todayMs: 7 * MIN, sessions: 3, open: 0 });
   });
 });

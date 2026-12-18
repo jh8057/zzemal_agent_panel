@@ -89,10 +89,59 @@ describe('studyReport', () => {
       runMs: 0,
       todayMs: 0,
       week: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-1${i}`, ms: 0 })),
-      ai: { todayMs: 0, sessions: 0 },
+      ai: { todayMs: 0, sessions: 0, open: 0 },
     };
     const r = studyReport(s);
     expect(r.bestDay).toBeNull();
     expect(r.lines).toEqual(['지금: 쉬는 중', '오늘 순공 0분 · 지난 6일 평균 0분 (+0분)', '최근 7일 합계 0분 · 공부한 날 0일', '오늘 AI 세션 0분 (0회)']);
+  });
+});
+
+describe('AI sessions declared over MCP', () => {
+  const clients: Client[] = [];
+  afterEach(async () => {
+    await Promise.all(clients.splice(0).map((c) => c.close()));
+  });
+
+  it('counts a declared session from start to end, once with its own activity, and shows a card at the end', async () => {
+    const c = clock(at(14));
+    const events = new EventStore(':memory:', c.now);
+    const study = new StudyStore(':memory:', c.now);
+    const cards = new CardBus(c.now);
+    const shown: { title: string; lines: string[] }[] = [];
+    cards.subscribe((card) => shown.push({ title: card.title, lines: card.lines }));
+    const app = createApp({ now: c.now, events, study, cards, sweepMs: 0 });
+    const agent = await agentFor(app);
+    clients.push(agent);
+    const ai = async () => (await (await app.request('/api/study')).json()).ai;
+
+    const start = await agent.callTool({ name: 'session_start', arguments: { title: '포트폴리오 README 정리', session: 'cc-1', agent: 'claude' } });
+    expect(start.structuredContent).toMatchObject({ id: 'cc-1' });
+    // Claude Code hook activity with the same session id, 30 minutes in: still one session.
+    c.set(at(14, 30));
+    events.add({ agent: 'claude', tool: 'Edit', input: 'README.md', session: 'cc-1', status: 'ok' });
+    c.set(at(15, 10)); // 40 quiet minutes: a declared session stays open through gaps
+    expect(await ai()).toEqual({ todayMs: 70 * MIN, sessions: 1, open: 1 });
+
+    const end = await agent.callTool({ name: 'session_end', arguments: { session: 'cc-1', summary: '설치 방법과 스크린샷 추가', agent: 'claude' } });
+    expect(end.structuredContent).toEqual({ id: 'cc-1', minutes: 70 });
+    c.set(at(16));
+    expect(await ai()).toEqual({ todayMs: 70 * MIN, sessions: 1, open: 0 });
+    expect(shown.at(-1)).toEqual({ title: 'claude: AI 세션 끝 (1시간 10분)', lines: ['포트폴리오 README 정리', '설치 방법과 스크린샷 추가'] });
+
+    const again = await agent.callTool({ name: 'session_end', arguments: { session: 'cc-1' } });
+    expect(again.isError).toBe(true);
+  });
+
+  it('makes up an id, and stops counting a session nobody ended after 12 hours', async () => {
+    const c = clock(at(0, 0, 18));
+    const study = new StudyStore(':memory:', c.now);
+    const app = createApp({ now: c.now, study, sweepMs: 0 });
+    const agent = await agentFor(app);
+    clients.push(agent);
+    const start = await agent.callTool({ name: 'session_start', arguments: { title: '잊어버린 세션' } });
+    expect((start.structuredContent as { id: string }).id).toMatch(/^panel-/);
+    c.set(at(20, 0, 18));
+    expect((await (await app.request('/api/study')).json()).ai).toEqual({ todayMs: 12 * 60 * MIN, sessions: 1, open: 0 });
   });
 });

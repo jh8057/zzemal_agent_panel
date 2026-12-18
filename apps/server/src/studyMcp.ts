@@ -49,7 +49,7 @@ export function studyReport(s: StudySummary): StudyReport {
     `지금: ${STATE[s.state]}${s.state === 'idle' ? '' : ` (이번 회차 ${duration(s.runMs)})`}`,
     `오늘 순공 ${duration(s.todayMs)} · 지난 6일 평균 ${duration(pastAverage)} (${diff >= 0 ? '+' : '-'}${duration(Math.abs(diff))})`,
     `최근 7일 합계 ${duration(weekMs)} · 공부한 날 ${s.week.filter((d) => d.ms > 0).length}일${best ? ` · 가장 많이 한 날 ${best.date} ${duration(best.ms)}` : ''}`,
-    `오늘 AI 세션 ${duration(s.ai.todayMs)} (${s.ai.sessions}회)`,
+    `오늘 AI 세션 ${duration(s.ai.todayMs)} (${s.ai.sessions}회${s.ai.open ? `, 진행 중 ${s.ai.open}` : ''})`,
   ];
   return {
     state: s.state,
@@ -147,6 +147,50 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
       study.stop();
     },
     (agent, s) => ({ title: `${agent}: 순공 정지`, lines: [`오늘 순공 ${duration(s.todayMs)}`] }),
+  );
+
+  server.registerTool(
+    'session_start',
+    {
+      title: 'Start an AI session',
+      description:
+        'Marks the start of an AI work session, counted in today\'s AI session time on the iPad until session_end. ' +
+        "Pass your own session id (for Claude Code, its session id) so this session and your logged activity count once. " +
+        'Calling it again with the id of an open session returns that session.',
+      inputSchema: {
+        title: z.string().min(1).max(200).describe('What the session is about, in one line'),
+        session: z.string().min(1).max(120).optional().describe('Your session id; one is made up when left out'),
+        agent: agentName,
+      },
+      outputSchema: { id: z.string(), started: z.string() },
+    },
+    async ({ title, session, agent }) => {
+      const s = study.startSession({ agent, title, ...(session ? { id: session } : {}) });
+      events.add({ agent, tool: 'session_start', input: title, status: 'ok', session: s.id, result: 'AI 세션 시작' });
+      return { content: [{ type: 'text', text: `AI session ${s.id} started.` }], structuredContent: { id: s.id, started: s.started } };
+    },
+  );
+
+  server.registerTool(
+    'session_end',
+    {
+      title: 'End an AI session',
+      description: 'Ends a session started with session_start and shows a card on the iPad with its length and your summary.',
+      inputSchema: {
+        session: z.string().min(1).max(120).describe('The id session_start returned (or the one you passed)'),
+        summary: z.string().max(500).optional().describe('What got done, in a line or two'),
+        agent: agentName,
+      },
+      outputSchema: { id: z.string(), minutes: z.number() },
+    },
+    async ({ session, summary: done, agent }) => {
+      const s = study.endSession(session, done);
+      if (!s) return { content: [{ type: 'text', text: `No open AI session "${session}".` }], isError: true };
+      const minutes = Math.floor((Date.parse(s.ended!) - Date.parse(s.started)) / MIN);
+      cards.show({ agent, level: 'ok', title: `${agent}: AI 세션 끝 (${duration(minutes * MIN)})`, lines: [s.title, ...(done ? [done] : [])] });
+      events.add({ agent, tool: 'session_end', input: s.title, status: 'ok', session: s.id, result: done ?? `AI 세션 ${minutes}분` });
+      return { content: [{ type: 'text', text: `AI session ${s.id} ended after ${minutes} min.` }], structuredContent: { id: s.id, minutes } };
+    },
   );
 
   server.registerTool(
