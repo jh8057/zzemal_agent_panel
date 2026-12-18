@@ -67,10 +67,15 @@ The Activity tab groups rows into conversations. At the top, one card per recent
 
 ## Panel MCP server (for agents)
 
-The panel is also an MCP server, at `http://<panel>:8787/mcp` (Streamable HTTP). Agents use two tools:
+The panel is also an MCP server, at `http://<panel>:8787/mcp` (Streamable HTTP). Agents use these tools:
 
 - `show_card` (`title`, `lines`, `level`: info / ok / warn / error, `agent`): shows a card on top of whatever tab is open. Tap it to close; it also closes after a minute. It is logged in the Activity tab.
 - `request_approval` (`title`, optional `detail`, `agent`, `timeout_seconds`, default 300): shows an approval card, jumps the iPad to it, and waits. The result is `{ decision: "allow" | "reject", reason: "ipad" | "timeout" | "cancelled" }`. Only an explicit **허용** on the iPad allows; a timeout or a dropped connection counts as reject. While waiting the server sends progress notifications every 10 seconds, so clients that reset their timeout on progress keep waiting.
+- `study_status`: the 순공 timer's state, the current run and today's study and AI session time (minutes in `structuredContent`, one Korean line as text). Read-only.
+- `study_start`, `study_pause`, `study_stop` (`agent`): drive the 순공 timer, the same as the buttons on the Panel tab. Each change shows a card on the iPad ("claude: 순공 타이머 시작"), is logged in the Activity tab, and makes the iPad reload the timer at once.
+- `study_report` (optional `show_on_ipad`, `agent`): today's 순공 against the average of the past six days, the last 7 days' total, days studied and best day, and today's AI session time, as Korean lines plus the numbers. With `show_on_ipad` it also shows the report as a card. Read-only.
+
+So Claude Code can answer "오늘 얼마나 공부했어?", start the timer when you sit down, or end a session with the day's report.
 
 Set `PANEL_MCP_TOKEN` in `.env`; agents then send `Authorization: Bearer <token>`. Without it the server warns at start and accepts any caller on the network. For example, in Claude Code:
 
