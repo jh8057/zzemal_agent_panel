@@ -69,7 +69,21 @@ describe('study mate', () => {
       vi.advanceTimersByTime(3000);
     });
     expect(card).toHaveTextContent(/0:01:0[2-3]/);
+    expect(screen.getByRole('img', { name: '이번 회차 10분 블록 0개' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: '스터디 메이트' })).toHaveTextContent('순공 중');
+  });
+
+  it('marks 10 minutes on the timer card when the run reaches it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal('fetch', vi.fn(async () => json({ ...idle, state: 'running', runMs: 10 * 60_000 - 2000 })));
+    render(<Harness />);
+    await screen.findByRole('region', { name: '순공 타이머' });
+    expect(screen.queryByText('10분 달성')).not.toBeInTheDocument();
+    await act(async () => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('10분 달성');
+    expect(screen.getByRole('img', { name: '이번 회차 10분 블록 1개' })).toBeInTheDocument();
   });
 
   it('shows the dashboard strip with AI time and seven day bars', async () => {
