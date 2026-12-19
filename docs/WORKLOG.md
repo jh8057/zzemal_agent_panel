@@ -36,3 +36,4 @@
 ## 2026-12-17 (owner's direction: make it real)
 
 - Backlog R1 (PR #13): new "Make it real" section in the backlog (R1 to R6). Removed the fake MCP server and its six buttons, the made-up dashboard cards and `/api/dashboard`, and `FAKE_EVENTS` (made-up activity now runs only in `npm run demo`). Panel buttons are Mac actions only. Open: the Mac executor is still fake until R3.
+- Backlog R2 (PR #14, stacked on #13): pairing. `PANEL_PAIRING_CODE` → `POST /api/pair` sets an HMAC session cookie (HttpOnly, SameSite=Strict); every iPad route and the trackpad WebSocket need it; 5 wrong codes lock for a minute; pairing screen in the web app; demo skips it. Open: plain HTTP on the LAN (no TLS).

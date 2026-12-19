@@ -100,7 +100,12 @@ export function sameOrigin(req: IncomingMessage): boolean {
  * Adds the trackpad WebSocket to a Node HTTP server. The iPad opens it only while the Trackpad tab is open.
  * Every reply carries the pointer, so the tab can draw where it is.
  */
-export function attachTrackpad(server: Server, receiver: InputReceiver, path = TRACKPAD_PATH): WebSocketServer {
+export function attachTrackpad(
+  server: Server,
+  receiver: InputReceiver,
+  options: { path?: string; authorize?: (req: IncomingMessage) => boolean } = {},
+): WebSocketServer {
+  const path = options.path ?? TRACKPAD_PATH;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
 
   server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -119,6 +124,11 @@ export function attachTrackpad(server: Server, receiver: InputReceiver, path = T
     }
     if (!sameOrigin(req)) {
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+      return;
+    }
+    // Same pairing cookie as the other iPad routes.
+    if (options.authorize && !options.authorize(req)) {
+      socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n');
       return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));

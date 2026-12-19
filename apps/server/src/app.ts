@@ -10,6 +10,7 @@ import { CardBus } from './cards.js';
 import { createPanelMcpServer } from './panelMcp.js';
 import { ClaudeHooks, type HookInput } from './claudeHooks.js';
 import { isRiskyInConfig, splitTool, type PanelConfig } from './panel.js';
+import { Pairing } from './pairing.js';
 
 /** Result card shown on the iPad after a button runs. */
 export type ResultCard = { title: string; status: 'ok' | 'error'; lines: string[] };
@@ -33,7 +34,12 @@ export type AppOptions = {
   mcpToken?: string;
   /** How often stale Claude steps are closed; 0 turns the timer off. */
   sweepMs?: number;
+  /** iPad pairing. Defaults to off (every iPad route open). */
+  pairing?: Pairing;
 };
+
+/** iPad routes that work before pairing. Hooks have their own bearer token. */
+const OPEN_ROUTES = new Set(['/api/health', '/api/pair', '/api/hooks/claude']);
 
 export type ActionResult = { buttonId: string; tool: string; card: ResultCard; durationMs: number };
 
@@ -52,11 +58,32 @@ export function createApp(options: AppOptions = {}) {
   // Close Claude steps whose result never came, even while no hooks arrive.
   if (options.sweepMs !== 0) setInterval(() => claudeHooks.sweep(), options.sweepMs ?? 60_000).unref?.();
   const authorized = (header: string | undefined) => !options.mcpToken || header === `Bearer ${options.mcpToken}`;
+  const pairing = options.pairing ?? new Pairing(undefined);
   const app = new Hono();
 
-  app.get('/api/health', (c) =>
-    c.json({ ok: true, version: VERSION, time: now().toISOString() }),
-  );
+  // Every iPad route needs the pairing cookie once a pairing code is set.
+  app.use('/api/*', async (c, next) => {
+    if (OPEN_ROUTES.has(c.req.path) || pairing.allows(c.req.header('cookie'))) return next();
+    return c.json({ error: 'not_paired' }, 401);
+  });
+
+  app.get('/api/health', (c) => {
+    const state = !pairing.enabled ? 'off' : pairing.allows(c.req.header('cookie')) ? 'paired' : 'needed';
+    return c.json({ ok: true, version: VERSION, time: now().toISOString(), pairing: state });
+  });
+
+  // The iPad sends the pairing code once and gets a session cookie.
+  app.post('/api/pair', async (c) => {
+    const { code } = (await c.req.json().catch(() => ({}))) as { code?: unknown };
+    const result = pairing.pair(code);
+    if (!result.ok) {
+      return result.reason === 'locked'
+        ? c.json({ error: 'locked', retryInMs: result.retryInMs }, 429)
+        : c.json({ error: 'wrong_code' }, 403);
+    }
+    if (result.cookie) c.header('set-cookie', result.cookie);
+    return c.json({ ok: true });
+  });
 
   // 순공 timer and today's AI session time (from activity events around today; aiTime clips to today).
   const studySummary = () => study.summary(events.since(aiWindowStart(now())));

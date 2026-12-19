@@ -998,3 +998,46 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .week-bars .bar { width: 100%; border-radius: 5px; background: var(--sage-dim); box-shadow: inset 0 0 0 1px var(--line); }
 .week-bars li.today .bar { background: var(--lime); }
 .bar-day { font-size: 11px; color: var(--faint); }
+
+/* ───────── Pairing ───────── */
+
+.pair-screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.pair-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(420px, 100%);
+  padding: 32px 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: linear-gradient(160deg, var(--glass-2), var(--glass) 70%);
+}
+.pair-card h1 { margin: 8px 0 0; font-size: 28px; }
+.pair-card .hint { margin: 0; }
+.pair-input {
+  padding: 14px 16px;
+  font: inherit;
+  font-size: 22px;
+  letter-spacing: 0.2em;
+  color: var(--text);
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.pair-button {
+  padding: 14px;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--bg);
+  background: var(--lime);
+  border: 0;
+  border-radius: 12px;
+}
+.pair-button:disabled { opacity: 0.5; }
+.pair-error { margin: 0; color: var(--coral); }

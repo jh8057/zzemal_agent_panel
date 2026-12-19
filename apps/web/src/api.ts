@@ -85,3 +85,16 @@ export async function fetchStudy(): Promise<StudySummary> {
 export async function studyAction(action: StudyAction): Promise<StudySummary> {
   return parseStudy(await fetch(`/api/study/${action}`, { method: 'POST' }));
 }
+
+/** Sends the pairing code once; the server answers with a session cookie. */
+export async function pair(code: string): Promise<void> {
+  const res = await fetch('/api/pair', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ code }),
+  });
+  if (res.ok) return;
+  if (res.status === 403) throw new Error('코드가 맞지 않아요');
+  if (res.status === 429) throw new Error('여러 번 틀려서 1분 동안 잠겼어요');
+  throw new Error(`연결하지 못했어요 (${res.status})`);
+}

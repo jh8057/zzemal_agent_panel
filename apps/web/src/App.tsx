@@ -10,6 +10,7 @@ import { DashboardTab } from './DashboardTab';
 import { TrackpadTab } from './TrackpadTab';
 import { AgentCards } from './AgentCards';
 import { useNow } from './useNow';
+import { PairScreen } from './PairScreen';
 
 const TAB_ICON: Record<TabId, string> = {
   panel: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
@@ -22,14 +23,21 @@ const SERVER_LABEL: Record<ServerState, string> = {
   checking: '서버 확인 중',
   online: '서버 연결됨',
   offline: '서버 연결 안 됨',
+  unpaired: '연결 필요',
 };
 
 /** Minutes without a touch before the panel falls back to the dashboard. */
 export const IDLE_MS = 3 * 60_000;
 
+/** Asks for the pairing code first when the server wants one; the panel mounts only once this device is paired. */
 export function App({ idleMs = IDLE_MS }: { idleMs?: number }) {
+  const [server, recheck] = useHealth();
+  if (server === 'unpaired') return <PairScreen onPaired={recheck} />;
+  return <Panel idleMs={idleMs} server={server} />;
+}
+
+function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
   const [tab, setTab] = useState<TabId>(DEFAULT_TAB);
-  const server = useHealth();
   const activity = useActivity();
   const study = useStudy();
   const current = TABS.find((t) => t.id === tab)!;
