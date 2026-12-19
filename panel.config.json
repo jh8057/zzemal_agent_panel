@@ -1,29 +1,22 @@
 {
   "servers": {
-    "fake": {
-      "builtin": "fake",
-      "allow": ["briefing", "build_status", "records_summary", "mood_lamp", "focus_timer", "stop_all"],
-      "risky": ["stop_all"]
-    },
     "mac": {
       "builtin": "mac-actions",
       "allow": ["open_url", "open_app", "run_shortcut"],
       "targets": {
-        "urls": { "youtube-music": "https://music.youtube.com", "github": "https://github.com" },
-        "apps": { "vscode": "Visual Studio Code", "notes": "Notes" },
+        "urls": { "youtube-music": "https://music.youtube.com", "github": "https://github.com", "claude": "https://claude.ai" },
+        "apps": { "vscode": "Visual Studio Code", "notes": "Notes", "terminal": "Terminal" },
         "shortcuts": { "focus": "집중 모드 켜기" }
       }
     }
   },
   "buttons": [
-    { "id": "briefing", "label": "오늘 브리핑", "icon": "☀️", "tool": "fake/briefing" },
-    { "id": "build-status", "label": "야간 빌드 상태", "icon": "🛠️", "tool": "fake/build_status" },
-    { "id": "records", "label": "기록 요약", "icon": "📒", "tool": "fake/records_summary" },
-    { "id": "mood-lamp", "label": "무드등", "icon": "💡", "tool": "fake/mood_lamp" },
-    { "id": "focus", "label": "집중 25분", "icon": "⏱️", "tool": "fake/focus_timer" },
-    { "id": "stop-all", "label": "모두 멈춤", "icon": "⛔", "tool": "fake/stop_all" },
+    { "id": "focus-mode", "label": "집중 모드", "icon": "🌙", "tool": "mac/run_shortcut", "args": { "name": "focus" } },
     { "id": "youtube-music", "label": "유튜브 뮤직", "icon": "🎵", "tool": "mac/open_url", "args": { "name": "youtube-music" } },
     { "id": "vscode", "label": "VS Code", "icon": "💻", "tool": "mac/open_app", "args": { "name": "vscode" } },
-    { "id": "focus-mode", "label": "집중 모드", "icon": "🌙", "tool": "mac/run_shortcut", "args": { "name": "focus" } }
+    { "id": "terminal", "label": "터미널", "icon": "⌨️", "tool": "mac/open_app", "args": { "name": "terminal" } },
+    { "id": "notes", "label": "메모", "icon": "📝", "tool": "mac/open_app", "args": { "name": "notes" } },
+    { "id": "claude", "label": "Claude", "icon": "✳️", "tool": "mac/open_url", "args": { "name": "claude" } },
+    { "id": "github", "label": "GitHub", "icon": "🐙", "tool": "mac/open_url", "args": { "name": "github" } }
   ]
 }

@@ -18,7 +18,7 @@ export type FakeEventOptions = {
 };
 
 /**
- * Phase 1 fake agent activity: every `intervalMs` a call starts as running, and after a short delay
+ * Made-up agent activity for `npm run demo` only: every `intervalMs` a call starts as running, and after a short delay
  * it finishes ok, fails, or waits for approval. Returns a stop function.
  */
 export function startFakeEvents(store: EventStore, options: FakeEventOptions = {}): () => void {

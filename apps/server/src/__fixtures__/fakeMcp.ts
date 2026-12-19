@@ -9,8 +9,8 @@ const hhmm = (d: Date) =>
 const text = (...lines: string[]) => ({ content: [{ type: 'text' as const, text: lines.join('\n') }] });
 
 /**
- * Phase 1 MCP server with fake tools: fake data only, no effect outside this process.
- * It runs inside the panel server and is reached over a real MCP connection (in memory).
+ * Test-only MCP server with toy tools (state, a destructive tool). Not used by the panel itself:
+ * tests register it as the `fake` built-in through `McpHub`'s `builtins` option.
  */
 export function createFakeMcpServer(now: () => Date = () => new Date()): McpServer {
   const state: FakeState = { lampOn: false, focusUntil: null };

@@ -797,32 +797,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .clock-date { margin-top: 18px; font-size: 24px; font-weight: 500; color: var(--text-2); letter-spacing: -0.01em; }
 
-.dash-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; width: 100%; max-width: 1040px; }
-
-.dash-card {
-  padding: 22px 24px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: linear-gradient(160deg, var(--glass-2), var(--glass) 70%);
-  animation: rise 0.6s var(--ease) both;
-  animation-delay: calc(120ms + var(--i, 0) * 70ms);
-}
-.dash-card h2 {
-  margin: 0 0 14px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.dash-card ul { list-style: none; margin: 0; padding: 0; font-size: 19px; line-height: 1.9; }
-.dash-time { color: var(--muted); font-family: var(--mono); font-size: 15px; font-variant-numeric: tabular-nums; }
-.build-mark { display: inline-block; width: 1.2em; font-weight: 700; }
-.build-ok .build-mark { color: var(--sage); }
-.build-error .build-mark { color: var(--coral); }
-
-@media (orientation: portrait) {
-  .dash-grid { grid-template-columns: 1fr; }
-}
-
 /* ───────── Agent cards (toasts) ───────── */
 
 .agent-cards {

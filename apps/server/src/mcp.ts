@@ -3,14 +3,12 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { createFakeMcpServer } from './fakeMcp.js';
 import { createMacActionsServer, FakeMacExecutor, type MacExecutor } from './macActions.js';
 import type { ServerConfig } from './panel.js';
 
 export type ToolResult = { isError: boolean; lines: string[] };
 
 export type HubOptions = {
-  now?: () => Date;
   /** Per-call timeout. */
   timeoutMs?: number;
   /** Environment to read `env` names from. */
@@ -42,10 +40,8 @@ export class McpHub {
   private env: NodeJS.ProcessEnv;
 
   constructor(private servers: Record<string, ServerConfig>, options: HubOptions = {}) {
-    const now = options.now ?? (() => new Date());
     const macExecutor = options.macExecutor ?? new FakeMacExecutor();
     this.builtins = {
-      fake: () => createFakeMcpServer(now),
       'mac-actions': (config) => createMacActionsServer(config.targets ?? {}, macExecutor),
       ...options.builtins,
     };

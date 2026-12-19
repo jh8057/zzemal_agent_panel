@@ -32,8 +32,8 @@ const dbPath = demo
   ? join(mkdtempSync(join(tmpdir(), 'panel-demo-')), 'panel.sqlite')
   : (process.env.PANEL_DB ?? fileURLToPath(new URL('../../../data/panel.sqlite', import.meta.url)));
 const events = new EventStore(dbPath);
-// Phase 1: fake agent activity unless FAKE_EVENTS=0.
-if (demo || process.env.FAKE_EVENTS !== '0') startFakeEvents(events);
+// Made-up agent activity only in demo mode; a normal run shows only real events (Claude Code hooks, panel MCP, buttons).
+if (demo) startFakeEvents(events);
 
 // MCP servers for the buttons (connected on first use).
 const mcp = new McpHub(panel.servers);

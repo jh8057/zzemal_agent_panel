@@ -32,3 +32,7 @@
 ## 2026-12-18
 
 - Nightly run: Phase 1 backlog is empty and every Phase 2 item needs the Mac mini, the iPad, hardware or an owner decision, so nothing was built. Open PRs: none. Idea for the owner: split the pairing code out of the first Phase 2 item, since iPad route auth can be built and tested on fake data.
+
+## 2026-12-17 (owner's direction: make it real)
+
+- Backlog R1 (PR #13): new "Make it real" section in the backlog (R1 to R6). Removed the fake MCP server and its six buttons, the made-up dashboard cards and `/api/dashboard`, and `FAKE_EVENTS` (made-up activity now runs only in `npm run demo`). Panel buttons are Mac actions only. Open: the Mac executor is still fake until R3.

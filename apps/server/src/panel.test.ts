@@ -3,10 +3,15 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 import { McpHub } from './mcp.js';
-import { loadPanelConfig, parsePanelConfig } from './panel.js';
+import { loadPanelConfig, parsePanelConfig as parseConfig } from './panel.js';
+import { createFakeMcpServer } from './__fixtures__/fakeMcp.js';
 
 const repoConfig = fileURLToPath(new URL('../../../panel.config.json', import.meta.url));
 const echoServer = fileURLToPath(new URL('./__fixtures__/echo-mcp-server.mjs', import.meta.url));
+
+// Tests use a toy in-process MCP server registered as the `fake` built-in.
+const parsePanelConfig = (raw: unknown) => parseConfig(raw, { builtins: ['fake'] });
+const fakeBuiltin = (now: () => Date = () => new Date()) => ({ fake: () => createFakeMcpServer(now) });
 
 const fakeServer = (extra: object = {}) => ({
   builtin: 'fake',
@@ -15,11 +20,15 @@ const fakeServer = (extra: object = {}) => ({
 });
 
 describe('panel config', () => {
-  it('loads the repo config: six buttons on the fake MCP server, 모두 멈춤 marked risky', () => {
+  it('loads the repo config: only real Mac actions, no fake server', () => {
     const { buttons, servers } = loadPanelConfig(repoConfig);
-    const fake = buttons.filter((b) => b.tool.startsWith('fake/'));
-    expect(fake.map((b) => b.label)).toEqual(['오늘 브리핑', '야간 빌드 상태', '기록 요약', '무드등', '집중 25분', '모두 멈춤']);
-    expect(servers.fake.risky).toEqual(['stop_all']);
+    expect(Object.keys(servers)).toEqual(['mac']);
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(buttons.every((b) => b.tool.startsWith('mac/'))).toBe(true);
+  });
+
+  it('refuses the old fake built-in unless a caller registers it', () => {
+    expect(() => parseConfig({ servers: { fake: fakeServer() }, buttons: [] })).toThrow(/builtin/);
   });
 
   it('rejects bad buttons', () => {
@@ -59,15 +68,15 @@ describe('MCP hub', () => {
     hub = undefined;
   });
 
-  it('calls tools on the built-in fake server and reports destructive tools', async () => {
-    hub = new McpHub({ fake: fakeServer() as never }, { now: () => new Date('2026-12-15T00:30:00Z') });
+  it('calls tools on an in-process server and reports destructive tools', async () => {
+    hub = new McpHub({ fake: fakeServer() as never }, { builtins: fakeBuiltin(() => new Date('2026-12-15T00:30:00Z')) });
     expect(await hub.call('fake', 'briefing')).toMatchObject({ isError: false, lines: ['09:30 기준', expect.any(String), expect.any(String), '승인 대기 0건'] });
     expect(await hub.isDestructive('fake', 'stop_all')).toBe(true);
     expect(await hub.isDestructive('fake', 'briefing')).toBe(false);
   });
 
   it('refuses tools that are not allowed, even if the server has them', async () => {
-    hub = new McpHub({ fake: fakeServer() as never });
+    hub = new McpHub({ fake: fakeServer() as never }, { builtins: fakeBuiltin() });
     await expect(hub.call('fake', 'build_status')).rejects.toThrow(/허용되지 않은 툴/);
     await expect(hub.call('other', 'briefing')).rejects.toThrow(/허용되지 않은 툴/);
   });
@@ -137,7 +146,7 @@ describe('panel actions API', () => {
   const make = () => {
     const servers = { ...panel.servers, test: { builtin: 'boom', allow: ['boom'] } };
     const buttons = [...panel.buttons, { id: 'boom', label: '터짐', tool: 'test/boom' }];
-    const mcp = new McpHub(servers, { now: () => new Date('2026-12-15T00:30:00Z'), builtins: { boom } });
+    const mcp = new McpHub(servers, { builtins: { ...fakeBuiltin(() => new Date('2026-12-15T00:30:00Z')), boom } });
     return { app: createApp({ panel: { servers, buttons }, mcp }), mcp };
   };
   const post = (app: ReturnType<typeof createApp>, id: string, body?: object) =>
