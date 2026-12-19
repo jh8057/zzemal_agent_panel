@@ -44,8 +44,11 @@ describe('TrackpadTab', () => {
     expect(screen.getByRole('status', { name: '트랙패드 연결' })).toHaveTextContent('연결 중');
     ws.open();
     expect(screen.getByRole('status', { name: '트랙패드 연결' })).toHaveTextContent('연결됨');
-    ws.receive({ t: 'pointer', x: 720, y: 450, width: 1440, height: 900 });
+    ws.receive({ t: 'pointer', x: 720, y: 450, width: 1440, height: 900, real: false, note: '데모 모드' });
     expect(screen.getByLabelText('포인터 720, 450')).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent('미리보기 모드. 데모 모드');
+    ws.receive({ t: 'pointer', x: 720, y: 450, width: 1440, height: 900, real: true, note: 'Mac의 손쉬운 사용 권한이 필요해요' });
+    expect(screen.getByRole('note')).toHaveTextContent('Mac을 직접 움직여요. Mac의 손쉬운 사용 권한이 필요해요');
     unmount();
     expect(ws.closed).toBe(true);
   });

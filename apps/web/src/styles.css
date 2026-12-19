@@ -868,6 +868,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .trackpad-state.state-open::before { color: var(--lime); }
 .trackpad-state.state-closed::before { color: var(--coral); }
 .trackpad-note { margin: 0; color: var(--muted); font-size: 14px; }
+.trackpad-note.note-real { color: var(--lime); }
 
 .screen-preview {
   position: relative;

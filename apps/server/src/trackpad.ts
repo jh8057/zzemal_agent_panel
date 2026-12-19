@@ -52,19 +52,28 @@ export function parseInput(raw: unknown): InputEvent | null {
 
 export type Pointer = { x: number; y: number; width: number; height: number };
 
-/** Moves the Mac's pointer and types. Phase 1 has only the fake one; the real one (Phase 2) needs Accessibility permission. */
+/** Whether input reaches the Mac, and anything the iPad should say about it (shown on the Trackpad tab). */
+export type ReceiverStatus = { real: boolean; note?: string };
+
+/** Moves the Mac's pointer and types: `MacInputReceiver` on macOS, `FakeInputReceiver` in tests, demo and elsewhere. */
 export interface InputReceiver {
   handle(e: InputEvent): void;
   pointer(): Pointer;
+  status(): ReceiverStatus;
+  /**
+   * Receivers whose pointer or status changes later (a helper process) call `listener` on each change;
+   * the socket then sends updates as they happen instead of a reply per input. Returns an unsubscribe function.
+   */
+  subscribe?(listener: () => void): () => void;
 }
 
-/** Phase 1: keeps a virtual pointer on a virtual screen and remembers recent input. Touches nothing on the Mac. */
+/** Keeps a virtual pointer on a virtual screen and remembers recent input. Touches nothing on the Mac. */
 export class FakeInputReceiver implements InputReceiver {
   readonly log: InputEvent[] = [];
   private x: number;
   private y: number;
 
-  constructor(private width = 1440, private height = 900, private keep = 200) {
+  constructor(private width = 1440, private height = 900, private keep = 200, private note = 'Mac 포인터는 움직이지 않고 미리보기만 움직여요') {
     this.x = Math.round(width / 2);
     this.y = Math.round(height / 2);
   }
@@ -80,6 +89,10 @@ export class FakeInputReceiver implements InputReceiver {
 
   pointer(): Pointer {
     return { x: this.x, y: this.y, width: this.width, height: this.height };
+  }
+
+  status(): ReceiverStatus {
+    return { real: false, note: this.note };
   }
 }
 
@@ -138,7 +151,10 @@ export function attachTrackpad(
     // Oversized or malformed frames emit 'error' on the socket; without a listener that would crash the server.
     ws.on('error', () => ws.terminate());
     const send = (msg: object) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
-    send({ t: 'pointer', ...receiver.pointer() });
+    const pointer = () => send({ t: 'pointer', ...receiver.pointer(), ...receiver.status() });
+    pointer();
+    const unsubscribe = receiver.subscribe?.(pointer);
+    if (unsubscribe) ws.on('close', unsubscribe);
     ws.on('message', (data) => {
       let parsed: unknown;
       try {
@@ -152,7 +168,7 @@ export function attachTrackpad(
         return;
       }
       receiver.handle(input);
-      send({ t: 'pointer', ...receiver.pointer() });
+      if (!unsubscribe) pointer();
     });
   });
 

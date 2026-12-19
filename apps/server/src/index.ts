@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import type { Server } from 'node:http';
-import { attachTrackpad, FakeInputReceiver } from './trackpad.js';
+import { attachTrackpad } from './trackpad.js';
+import { chooseInputReceiver, MacInputReceiver } from './trackpadMac.js';
 import { StudyStore } from './study.js';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -73,6 +74,7 @@ const app = createApp({ webRoot, panel, events, mcp, mcpToken, study, pairing })
 // Close MCP connections (and stop stdio server processes) on shutdown.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
+    if (receiver instanceof MacInputReceiver) receiver.close();
     void mcp.close().finally(() => process.exit(0));
   });
 }
@@ -81,5 +83,7 @@ const server = serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, (info) => 
   console.log(`Panel server on http://localhost:${info.port}${webRoot ? '' : ' (API only: build apps/web to serve the UI)'}`);
 });
 
-// Trackpad tab: the iPad as mouse and keyboard. Phase 1 receiver is fake (moves a virtual pointer only).
-attachTrackpad(server as unknown as Server, new FakeInputReceiver(), { authorize: (req) => pairing.allows(req.headers.cookie) });
+// Trackpad tab: the iPad as mouse and keyboard. Real on macOS once pairing is on, otherwise a virtual pointer only.
+const receiver = chooseInputReceiver({ platform: process.platform, demo, paired: pairing.enabled, setting: process.env.TRACKPAD });
+console.log(`Trackpad: ${receiver instanceof MacInputReceiver ? 'real (Swift helper, needs Accessibility permission)' : 'fake'}`);
+attachTrackpad(server as unknown as Server, receiver, { authorize: (req) => pairing.allows(req.headers.cookie) });

@@ -33,7 +33,7 @@ const SHORTCUTS: { combo: string; label: string }[] = [
 ];
 
 export function TrackpadTab() {
-  const { state, pointer, send } = useTrackpad();
+  const { state, pointer, receiver, send } = useTrackpad();
   const gesture = useRef(new Gesture());
   const [text, setText] = useState('');
 
@@ -57,7 +57,12 @@ export function TrackpadTab() {
         <p className={`trackpad-state state-${state}`} role="status" aria-label="트랙패드 연결">
           {STATE_LABEL[state]}
         </p>
-        <p className="trackpad-note">지금은 가짜 수신기예요. Mac 포인터는 움직이지 않고, 오른쪽 미리보기만 움직여요.</p>
+        {receiver && (
+          <p className={`trackpad-note ${receiver.real ? 'note-real' : 'note-fake'}`} role="note">
+            {receiver.real ? 'Mac을 직접 움직여요' : '미리보기 모드'}
+            {receiver.note ? `. ${receiver.note}` : ''}
+          </p>
+        )}
         {pointer && (
           <div
             className="screen-preview"

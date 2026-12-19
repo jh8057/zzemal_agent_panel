@@ -80,7 +80,7 @@ describe('trackpad WebSocket', () => {
     const receiver = new FakeInputReceiver(1440, 900);
     const base = await start(receiver);
     const { ws, next } = await open(`${base}${TRACKPAD_PATH}`);
-    expect(await next()).toEqual({ t: 'pointer', x: 720, y: 450, width: 1440, height: 900 });
+    expect(await next()).toMatchObject({ t: 'pointer', x: 720, y: 450, width: 1440, height: 900, real: false });
     ws.send(JSON.stringify({ t: 'move', dx: 10, dy: -5 }));
     expect(await next()).toMatchObject({ t: 'pointer', x: 730, y: 445 });
     ws.send(JSON.stringify({ t: 'shortcut', combo: 'cmd+q' }));
@@ -123,5 +123,38 @@ describe('trackpad WebSocket', () => {
     const again = await open(`${base}${TRACKPAD_PATH}`);
     expect(await again.next()).toMatchObject({ t: 'pointer' });
     again.ws.close();
+  });
+});
+
+describe('trackpad WebSocket with a receiver that updates later', () => {
+  it('pushes updates when the receiver reports them', async () => {
+    let notify = () => {};
+    let x = 0;
+    const receiver = {
+      handle: () => {},
+      pointer: () => ({ x, y: 0, width: 10, height: 10 }),
+      status: () => ({ real: true }),
+      subscribe: (l: () => void) => {
+        notify = l;
+        return () => {};
+      },
+    };
+    const server = createServer();
+    attachTrackpad(server, receiver);
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const ws = new WebSocket(`ws://127.0.0.1:${(server.address() as AddressInfo).port}${TRACKPAD_PATH}`);
+    const msgs: { x: number }[] = [];
+    ws.on('message', (d) => msgs.push(JSON.parse(String(d))));
+    await new Promise((r) => ws.on('open', r));
+    await new Promise((r) => setTimeout(r, 50));
+    ws.send(JSON.stringify({ t: 'move', dx: 1, dy: 1 }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(msgs).toHaveLength(1); // no stale reply per input
+    x = 7;
+    notify();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(msgs.at(-1)).toMatchObject({ x: 7 });
+    ws.close();
+    await new Promise<void>((r) => server.close(() => r()));
   });
 });
