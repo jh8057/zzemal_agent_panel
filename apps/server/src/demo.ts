@@ -16,9 +16,16 @@ const SESSION: (NewEvent & { at: number })[] = [
   { at: 12, kind: 'reply', agent: 'claude-code', tool: 'reply', input: '그래프를 추가했어요. 테스트와 빌드 모두 통과했어요.', status: 'ok' },
 ];
 
+/** AI sessions an agent declared on past days (days ago, start hour, minutes, title, summary), for the 기록 tab. */
+const DECLARED: [number, number, number, string, string][] = [
+  [2, 14, 70, '포트폴리오 README 정리', '설치 방법, 스크린샷, 구조 그림을 추가했어요.'],
+  [1, 21, 45, '공부 기록 탭 설계', '달력, 연속 기록, 날짜별 회차를 정했어요.'],
+];
+
 /**
  * Fills a fresh database with a believable day for `npm run demo`: a week of 순공 runs,
- * one study run earlier today, and two finished AI sessions today. All data is made up.
+ * one study run earlier today, two finished AI sessions today, and two declared AI sessions on past days
+ * (titles and summaries for the 기록 tab). All data is made up.
  */
 export function seedDemo(events: EventStore, study: StudyStore, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -32,6 +39,12 @@ export function seedDemo(events: EventStore, study: StudyStore, now = new Date()
   const runEnd = new Date(now.getTime() - 60 * MIN);
   const runStart = new Date(runEnd.getTime() - 50 * MIN);
   if (runStart >= today) study.record(runStart, runEnd);
+
+  for (const [ago, hour, minutes, title, summary] of DECLARED) {
+    const started = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ago, hour, 0);
+    const ended = new Date(started.getTime() + minutes * MIN);
+    study.recordSession({ id: `demo-past-${ago}`, agent: 'claude-code', title, started, ended, summary });
+  }
 
   // Two AI sessions today, 2.5 hours and 40 minutes ago (kept inside today when it is early).
   for (const [id, agoMin] of [['demo-1', 150], ['demo-2', 40]] as const) {
