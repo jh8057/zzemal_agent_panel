@@ -25,6 +25,7 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R4. (PR #16) Real trackpad on macOS: a helper that posts pointer, scroll and key events (needs Accessibility permission), fake receiver kept for tests and other systems.
 - [x] R5. (PR #17) Study tools for agents: `study_status`, `study_start`, `study_stop` and a daily report on the panel MCP server, so Claude Code can read and drive the 순공 timer (AI part for the portfolio).
 - [x] R6. (PR #18) Explicit AI session start / end through the panel MCP server (from item 9).
+- [ ] R7. Study history tab (owner chose it, 2026-12-19): a new tab with 순공 per day (list of runs with start, end and length), a month calendar shaded by study time, the current and longest streak of days studied, and AI session time per day with session titles and summaries. Server: `GET /api/study/history?from=&to=`.
 
 ## Phase 2 (needs the Mac mini)
 
