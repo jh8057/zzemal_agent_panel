@@ -43,6 +43,26 @@ describe('useTenMinuteMark', () => {
     expect(result.current).toBe(20);
   });
 
+  it('clears a mark at once on pause or stop, and waits for loaded data before setting the baseline', () => {
+    const { result, rerender } = renderHook(({ ms, running }: { ms: number | null; running: boolean }) => useTenMinuteMark(ms, running), {
+      initialProps: { ms: 9 * MIN, running: true } as { ms: number | null; running: boolean },
+    });
+    rerender({ ms: 10 * MIN, running: true });
+    expect(result.current).toBe(10);
+    rerender({ ms: 10 * MIN, running: false });
+    expect(result.current).toBeNull();
+    rerender({ ms: 0, running: false });
+    rerender({ ms: 1000, running: true });
+    expect(result.current).toBeNull();
+
+    // Not loaded yet, then a run that is already 45 minutes in: no "40분 달성".
+    const late = renderHook(({ ms, running }: { ms: number | null; running: boolean }) => useTenMinuteMark(ms, running), {
+      initialProps: { ms: null, running: false } as { ms: number | null; running: boolean },
+    });
+    late.rerender({ ms: 45 * MIN, running: true });
+    expect(late.result.current).toBeNull();
+  });
+
   it('shows nothing when opened mid-run, or while paused, or after a stop', () => {
     const { result, rerender } = renderHook(({ ms, running }) => useTenMinuteMark(ms, running), {
       initialProps: { ms: 45 * MIN, running: true },
