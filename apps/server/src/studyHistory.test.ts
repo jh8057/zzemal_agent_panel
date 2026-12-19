@@ -42,6 +42,23 @@ describe('study history', () => {
     expect(h.streak).toEqual({ current: 3, longest: 3 });
   });
 
+  it('counts an event at midnight only on its own day, and drops a forgotten open session after 12 hours', async () => {
+    const now = () => at(20, 15);
+    const study = new StudyStore(':memory:', () => at(1, 9));
+    study.startSession({ agent: 'claude', title: '잊어버린 세션', id: 'old' }); // 1 Dec 09:00, never ended
+    const events = new EventStore(':memory:', now);
+    events.add({ agent: 'claude', tool: 'Edit', input: 'x', session: 'm', time: at(18, 0).toISOString(), status: 'ok', durationMs: MIN });
+    const app = createApp({ now, study: new StudyStore(':memory:', now), events, sweepMs: 0 });
+    const h = await (await app.request('/api/study/history?from=2026-12-17&to=2026-12-18')).json();
+    expect(h.days[0].ai).toMatchObject({ ms: 0, sessions: 0 });
+    expect(h.days[1].ai).toMatchObject({ ms: MIN, sessions: 1 });
+
+    const { studyHistory } = await import('./studyHistory.js');
+    const h2 = studyHistory(study, events, at(1, 0), at(21, 0), at(20, 15));
+    expect(h2.days[0].ai.declared.map((d: { id: string }) => d.id)).toEqual(['old']);
+    expect(h2.days.slice(1).every((d) => d.ai.declared.length === 0)).toBe(true);
+  });
+
   it('refuses bad or too long ranges', async () => {
     const app = createApp({ sweepMs: 0 });
     for (const q of ['', '?from=2026-12-01', '?from=2026-13-01&to=2026-12-02', '?from=2026-12-10&to=2026-12-01', '?from=2026-10-01&to=2026-12-31']) {

@@ -258,7 +258,7 @@ export function aiTime(
     const flush = () => {
       if (!cur) return;
       const ms = overlap(cur.start, cur.end, from, to);
-      if (ms > 0 || (cur.start >= from && cur.start <= to)) sessions++;
+      if (ms > 0 || (cur.start >= from && cur.start < to)) sessions++;
       todayMs += ms;
     };
     for (const iv of list) {
