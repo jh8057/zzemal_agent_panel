@@ -1,5 +1,5 @@
 import type { EventStore } from './events.js';
-import { addDays, AI_LOOKBACK_MS, aiTime, dateKey, overlap, startOfDay, type AiSession, type StudyStore } from './study.js';
+import { addDays, AI_LOOKBACK_MS, AI_SESSION_MAX_MS, aiTime, dateKey, overlap, startOfDay, type AiSession, type StudyStore } from './study.js';
 
 export type HistoryRun = { start: string; end: string; ms: number };
 export type HistorySession = { id: string; agent: string; title: string; started: string; ended: string | null; summary: string | null };
@@ -59,8 +59,11 @@ export function studyHistory(study: StudyStore, events: EventStore, from: Date, 
       } else runs.set(s.run, { ...clipped, ms });
     }
     const dayRuns = [...runs.values()].sort((x, y) => x.start - y.start);
-    const inDay = (d: AiSession) => Date.parse(d.started) < b && (d.ended === null || Date.parse(d.ended) > a);
-    const sessionsToday = declared.filter(inDay);
+    // An open session counts until now, at most AI_SESSION_MAX_MS after it started (as in aiTime).
+    const effectiveEnd = (d: AiSession) =>
+      d.ended === null ? Math.min(now.getTime(), Date.parse(d.started) + AI_SESSION_MAX_MS) : Date.parse(d.ended);
+    const inDay = (d: AiSession) => Date.parse(d.started) < b && effectiveEnd(d) > a;
+    const sessionsToday = a < now.getTime() ? declared.filter(inDay) : [];
     const ai = a < now.getTime() ? aiTime(activity, day, new Date(b), undefined, sessionsToday) : { todayMs: 0, sessions: 0 };
     days.push({
       date: dateKey(day),
