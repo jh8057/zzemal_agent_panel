@@ -41,3 +41,7 @@
 - Backlog R4 (PR #16, stacked on #15): real trackpad on macOS through a Swift helper (CGEvent; compiled once with `xcrun swiftc` into `data/bin/`), only with pairing on; the tab says whether input is real and what is missing. Open: the Swift helper has not been compiled or run yet (no Swift in the cloud); first run on the Mac needs Accessibility permission.
 - Backlog R5 (PR #17, stacked on #16, nightly run 2026-12-19): panel MCP server gets `study_status`, `study_start`, `study_pause`, `study_stop` and `study_report` (today vs the past six days' average, 7-day total, best day, AI session time; optional card on the iPad). Agent changes show a card, are logged as activity and make the iPad reload the timer. Open: nothing.
 - Backlog R6 (PR #18, stacked on #17, nightly run 2026-12-19): `session_start` / `session_end` on the panel MCP server, stored in `ai_sessions` (same SQLite file). A declared session counts from start to end through quiet gaps, merges with activity carrying the same session id, stops counting 12 h after start if never ended; `ai.open` shows on the Dashboard strip ("진행 중 N"); ending shows a card with length and summary. Open: nothing.
+
+## 2026-12-20
+
+- Backlog R7 (PR #19): 기록 tab with a month calendar shaded by 순공, this month's total, days studied, current and longest streak, and per-day runs (split at midnight) and AI sessions with declared titles and summaries; `GET /api/study/history`. Tab labels no longer wrap with five tabs. Open: nothing.
