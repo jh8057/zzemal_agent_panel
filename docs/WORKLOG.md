@@ -45,3 +45,4 @@
 ## 2026-12-20
 
 - Backlog R7 (PR #19): 기록 tab with a month calendar shaded by 순공, this month's total, days studied, current and longest streak, and per-day runs (split at midnight) and AI sessions with declared titles and summaries; `GET /api/study/history`. Tab labels no longer wrap with five tabs. Open: nothing.
+- Backlog R8 (PR #20, stacked on #19): timer card fills one block per 10 minutes of the run, with a 4-second "N분 달성" mark each time one fills (none when opened mid-run or while paused); 기록 tab draws each run as blocks; runs over 3 hours show "+N". Open: nothing.
