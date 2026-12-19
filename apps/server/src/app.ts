@@ -28,6 +28,8 @@ export type AppOptions = {
   events?: EventStore;
   /** 순공 timer. Defaults to an in-memory store. */
   study?: StudyStore;
+  /** Cards for the iPad (show_card, study changes). Defaults to a new bus. */
+  cards?: CardBus;
   /** SSE keep-alive interval. */
   pingMs?: number;
   /** When set, `/mcp` and `/api/hooks/claude` require `Authorization: Bearer <token>`. */
@@ -53,7 +55,7 @@ export function createApp(options: AppOptions = {}) {
   const study = options.study ?? new StudyStore(':memory:', now);
   const pingMs = options.pingMs ?? 25_000;
   const approvals = new Approvals(events, now);
-  const cards = new CardBus(now);
+  const cards = options.cards ?? new CardBus(now);
   const claudeHooks = new ClaudeHooks(events);
   // Close Claude steps whose result never came, even while no hooks arrive.
   if (options.sweepMs !== 0) setInterval(() => claudeHooks.sweep(), options.sweepMs ?? 60_000).unref?.();
@@ -170,7 +172,7 @@ export function createApp(options: AppOptions = {}) {
   // The panel's own MCP server (Streamable HTTP, stateless): agents call show_card and request_approval here.
   app.all('/mcp', async (c) => {
     if (!authorized(c.req.header('authorization'))) return c.json({ error: 'unauthorized' }, 401);
-    const server = createPanelMcpServer({ events, approvals, cards });
+    const server = createPanelMcpServer({ events, approvals, cards, study: { study, summary: studySummary } });
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     await server.connect(transport);
     const res = await transport.handleRequest(c.req.raw);

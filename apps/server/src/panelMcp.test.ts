@@ -29,11 +29,21 @@ describe('panel MCP server', () => {
     await Promise.all(clients.splice(0).map((c) => c.close()));
   });
 
-  it('lists show_card and request_approval', async () => {
+  it('lists the card, approval and study tools', async () => {
     const client = await agentFor(createApp());
     clients.push(client);
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(['request_approval', 'show_card']);
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      'request_approval',
+      'session_end',
+      'session_start',
+      'show_card',
+      'study_pause',
+      'study_report',
+      'study_start',
+      'study_status',
+      'study_stop',
+    ]);
   });
 
   it('show_card logs the card in activity', async () => {
@@ -119,7 +129,7 @@ describe('panel MCP server', () => {
     await expect(agentFor(app)).rejects.toThrow();
     const client = await agentFor(app, 'test-token');
     clients.push(client);
-    expect((await client.listTools()).tools).toHaveLength(2);
+    expect((await client.listTools()).tools).toHaveLength(9);
   });
 });
 

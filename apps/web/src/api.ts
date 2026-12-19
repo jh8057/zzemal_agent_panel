@@ -66,7 +66,8 @@ export type StudySummary = {
   runMs: number;
   todayMs: number;
   week: { date: string; ms: number }[];
-  ai: { todayMs: number; sessions: number };
+  /** `open` is missing from older servers. */
+  ai: { todayMs: number; sessions: number; open?: number };
 };
 export type StudyAction = 'start' | 'pause' | 'stop';
 

@@ -1,0 +1,223 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import type { CardBus } from './cards.js';
+import type { EventStore } from './events.js';
+import type { StudyStore, StudySummary } from './study.js';
+
+export type StudyToolDeps = {
+  events: EventStore;
+  cards: CardBus;
+  study: StudyStore;
+  /** Today's summary, AI time included (the same numbers the iPad shows). */
+  summary: () => StudySummary;
+};
+
+const MIN = 60_000;
+
+/** "2시간 5분" / "12분" / "0분". */
+export function duration(ms: number) {
+  const m = Math.floor(ms / MIN);
+  const h = Math.floor(m / 60);
+  return h ? `${h}시간 ${m % 60}분` : `${m}분`;
+}
+
+const STATE = { idle: '쉬는 중', running: '순공 중', paused: '일시정지' } as const;
+
+export type StudyReport = {
+  state: StudySummary['state'];
+  runMinutes: number;
+  todayMinutes: number;
+  weekMinutes: number;
+  /** Average of the 6 days before today, in minutes. */
+  pastAverageMinutes: number;
+  bestDay: { date: string; minutes: number } | null;
+  studyDays: number;
+  ai: { minutes: number; sessions: number };
+  lines: string[];
+};
+
+/** Daily report from a summary: today against the past six days, plus AI session time. */
+export function studyReport(s: StudySummary): StudyReport {
+  const minutes = (ms: number) => Math.floor(ms / MIN);
+  const past = s.week.slice(0, -1);
+  const pastAverage = past.length ? past.reduce((sum, d) => sum + d.ms, 0) / past.length : 0;
+  const best = s.week.reduce<{ date: string; ms: number } | null>((b, d) => (d.ms > 0 && (!b || d.ms > b.ms) ? d : b), null);
+  const weekMs = s.week.reduce((sum, d) => sum + d.ms, 0);
+  const diff = s.todayMs - pastAverage;
+
+  const lines = [
+    `지금: ${STATE[s.state]}${s.state === 'idle' ? '' : ` (이번 회차 ${duration(s.runMs)})`}`,
+    `오늘 순공 ${duration(s.todayMs)} · 지난 6일 평균 ${duration(pastAverage)} (${diff >= 0 ? '+' : '-'}${duration(Math.abs(diff))})`,
+    `최근 7일 합계 ${duration(weekMs)} · 공부한 날 ${s.week.filter((d) => d.ms > 0).length}일${best ? ` · 가장 많이 한 날 ${best.date} ${duration(best.ms)}` : ''}`,
+    `오늘 AI 세션 ${duration(s.ai.todayMs)} (${s.ai.sessions}회${s.ai.open ? `, 진행 중 ${s.ai.open}` : ''})`,
+  ];
+  return {
+    state: s.state,
+    runMinutes: minutes(s.runMs),
+    todayMinutes: minutes(s.todayMs),
+    weekMinutes: minutes(weekMs),
+    pastAverageMinutes: minutes(pastAverage),
+    bestDay: best ? { date: best.date, minutes: minutes(best.ms) } : null,
+    studyDays: s.week.filter((d) => d.ms > 0).length,
+    ai: { minutes: minutes(s.ai.todayMs), sessions: s.ai.sessions },
+    lines,
+  };
+}
+
+const agentName = z.string().min(1).max(60).default('agent').describe('Who is asking, shown on the iPad');
+
+const statusShape = {
+  state: z.enum(['idle', 'running', 'paused']),
+  runMinutes: z.number(),
+  todayMinutes: z.number(),
+  aiMinutes: z.number(),
+  aiSessions: z.number(),
+};
+const status = (s: StudySummary) => ({
+  state: s.state,
+  runMinutes: Math.floor(s.runMs / MIN),
+  todayMinutes: Math.floor(s.todayMs / MIN),
+  aiMinutes: Math.floor(s.ai.todayMs / MIN),
+  aiSessions: s.ai.sessions,
+});
+const statusText = (s: StudySummary) =>
+  `${STATE[s.state]} · 이번 회차 ${duration(s.runMs)} · 오늘 순공 ${duration(s.todayMs)} · 오늘 AI 세션 ${duration(s.ai.todayMs)} (${s.ai.sessions}회)`;
+
+/**
+ * 순공 timer tools on the panel MCP server, so an agent (Claude Code) can read and drive the timer.
+ * Changes made by an agent show a card on the iPad and are logged as activity, so the person always sees them.
+ */
+export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
+  const { events, cards, study, summary } = deps;
+
+  server.registerTool(
+    'study_status',
+    {
+      title: 'Read the 순공 timer',
+      description: "The study timer's state, the current run and today's totals (study time and AI session time), in minutes.",
+      inputSchema: {},
+      outputSchema: statusShape,
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const s = summary();
+      return { content: [{ type: 'text', text: statusText(s) }], structuredContent: status(s) };
+    },
+  );
+
+  const change = (
+    name: 'study_start' | 'study_pause' | 'study_stop',
+    title: string,
+    description: string,
+    run: () => void,
+    card: (agent: string, s: StudySummary) => { title: string; lines: string[] },
+  ) =>
+    server.registerTool(
+      name,
+      { title, description, inputSchema: { agent: agentName }, outputSchema: statusShape },
+      async ({ agent }) => {
+        run();
+        const s = summary();
+        const shown = card(agent, s);
+        cards.show({ agent, level: 'info', ...shown });
+        events.add({ agent, tool: name, input: shown.title, status: 'ok', result: statusText(s) });
+        return { content: [{ type: 'text', text: statusText(s) }], structuredContent: status(s) };
+      },
+    );
+
+  change(
+    'study_start',
+    'Start the 순공 timer',
+    'Starts a study run, or resumes a paused one. Does nothing while it is already running. Shows a card on the iPad.',
+    () => study.start(),
+    (agent, s) => ({ title: `${agent}: 순공 타이머 시작`, lines: [`오늘 순공 ${duration(s.todayMs)}`] }),
+  );
+  change(
+    'study_pause',
+    'Pause the 순공 timer',
+    'Pauses the current run (paused time does not count). Shows a card on the iPad.',
+    () => study.pause(),
+    (agent, s) => ({ title: `${agent}: 순공 일시정지`, lines: [`이번 회차 ${duration(s.runMs)}`] }),
+  );
+  change(
+    'study_stop',
+    'Stop the 순공 timer',
+    'Ends the current run. Shows a card on the iPad with the run and today totals.',
+    () => {
+      study.stop();
+    },
+    (agent, s) => ({ title: `${agent}: 순공 정지`, lines: [`오늘 순공 ${duration(s.todayMs)}`] }),
+  );
+
+  server.registerTool(
+    'session_start',
+    {
+      title: 'Start an AI session',
+      description:
+        'Marks the start of an AI work session, counted in today\'s AI session time on the iPad until session_end. ' +
+        "Pass your own session id (for Claude Code, its session id) so this session and your logged activity count once. " +
+        'Calling it again with the id of an open session returns that session; after session_end the same id starts a new block.',
+      inputSchema: {
+        title: z.string().min(1).max(200).describe('What the session is about, in one line'),
+        session: z.string().min(1).max(120).optional().describe('Your session id; one is made up when left out'),
+        agent: agentName,
+      },
+      outputSchema: { id: z.string(), started: z.string() },
+    },
+    async ({ title, session, agent }) => {
+      const s = study.startSession({ agent, title, ...(session ? { id: session } : {}) });
+      events.add({ agent, tool: 'session_start', input: title, status: 'ok', session: s.id, result: 'AI 세션 시작' });
+      return { content: [{ type: 'text', text: `AI session ${s.id} started.` }], structuredContent: { id: s.id, started: s.started } };
+    },
+  );
+
+  server.registerTool(
+    'session_end',
+    {
+      title: 'End an AI session',
+      description: 'Ends a session started with session_start and shows a card on the iPad with its length and your summary.',
+      inputSchema: {
+        session: z.string().min(1).max(120).describe('The id session_start returned (or the one you passed)'),
+        summary: z.string().max(500).optional().describe('What got done, in a line or two'),
+        agent: agentName,
+      },
+      outputSchema: { id: z.string(), minutes: z.number() },
+    },
+    async ({ session, summary: done, agent }) => {
+      const s = study.endSession(session, done);
+      if (!s) return { content: [{ type: 'text', text: `No open AI session "${session}".` }], isError: true };
+      const minutes = Math.floor((Date.parse(s.ended!) - Date.parse(s.started)) / MIN);
+      cards.show({ agent, level: 'ok', title: `${agent}: AI 세션 끝 (${duration(minutes * MIN)})`, lines: [s.title, ...(done ? [done] : [])] });
+      events.add({ agent, tool: 'session_end', input: s.title, status: 'ok', session: s.id, result: done ?? `AI 세션 ${minutes}분` });
+      return { content: [{ type: 'text', text: `AI session ${s.id} ended after ${minutes} min.` }], structuredContent: { id: s.id, minutes } };
+    },
+  );
+
+  server.registerTool(
+    'study_report',
+    {
+      title: 'Daily study report',
+      description:
+        "Today's 순공 against the past six days (average, best day, days studied) and today's AI session time. " +
+        'Returns Korean lines ready to show, plus the numbers in minutes.',
+      inputSchema: { show_on_ipad: z.boolean().default(false).describe('Also show the report as a card on the iPad'), agent: agentName },
+      outputSchema: {
+        state: z.enum(['idle', 'running', 'paused']),
+        runMinutes: z.number(),
+        todayMinutes: z.number(),
+        weekMinutes: z.number(),
+        pastAverageMinutes: z.number(),
+        bestDay: z.object({ date: z.string(), minutes: z.number() }).nullable(),
+        studyDays: z.number(),
+        ai: z.object({ minutes: z.number(), sessions: z.number() }),
+        lines: z.array(z.string()),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ show_on_ipad, agent }) => {
+      const report = studyReport(summary());
+      if (show_on_ipad) cards.show({ agent, level: 'info', title: '오늘의 순공 리포트', lines: report.lines });
+      return { content: [{ type: 'text', text: report.lines.join('\n') }], structuredContent: report };
+    },
+  );
+}
