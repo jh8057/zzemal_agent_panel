@@ -39,7 +39,8 @@ export function App({ idleMs = IDLE_MS }: { idleMs?: number }) {
 function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
   const [tab, setTab] = useState<TabId>(DEFAULT_TAB);
   const activity = useActivity();
-  const study = useStudy();
+  // An agent changing the timer (study_start / pause / stop over MCP) shows up as activity: reload right away.
+  const study = useStudy(undefined, activity.events.find((e) => e.tool.startsWith('study_'))?.id);
   const current = TABS.find((t) => t.id === tab)!;
   const index = TABS.indexOf(current);
   const now = useNow(10_000);

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -79,6 +79,18 @@ describe('study mate', () => {
     expect(strip).toHaveTextContent('오늘 순공45분');
     expect(strip).toHaveTextContent('AI 세션1시간 30분2회');
     expect(screen.getAllByRole('listitem')).toHaveLength(7);
+  });
+
+  it('reloads right away when the refresh key changes (an agent changed the timer)', async () => {
+    let state = idle;
+    const fetchMock = vi.fn(async () => json(state));
+    vi.stubGlobal('fetch', fetchMock);
+    const { result, rerender } = renderHook(({ k }) => useStudy(60_000, k), { initialProps: { k: 1 } });
+    await waitFor(() => expect(result.current?.state).toBe('idle'));
+    state = { ...idle, state: 'running' };
+    rerender({ k: 2 });
+    await waitFor(() => expect(result.current?.state).toBe('running'));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('shows an error when the timer cannot load', async () => {

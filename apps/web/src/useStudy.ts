@@ -7,8 +7,9 @@ export type LiveStudy = StudySummary & { busy: boolean; error: string | null; ac
 /**
  * The 순공 timer and today's AI session time. Refreshes every `refreshMs`, and while running
  * keeps counting on the iPad between refreshes so the clock ticks every second.
+ * A new `refreshKey` loads it again right away (e.g. when an agent changed the timer).
  */
-export function useStudy(refreshMs = 30_000): LiveStudy | null {
+export function useStudy(refreshMs = 30_000, refreshKey?: unknown): LiveStudy | null {
   const [data, setData] = useState<{ summary: StudySummary; fetchedAt: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +32,7 @@ export function useStudy(refreshMs = 30_000): LiveStudy | null {
       alive = false;
       clearInterval(t);
     };
-  }, [refreshMs, take]);
+  }, [refreshMs, take, refreshKey]);
 
   const act = useCallback(
     async (a: StudyAction) => {

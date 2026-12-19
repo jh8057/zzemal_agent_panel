@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Approvals } from './approvals.js';
 import type { CardBus } from './cards.js';
 import type { EventStore } from './events.js';
+import { registerStudyTools, type StudyToolDeps } from './studyMcp.js';
 
 export type PanelMcpDeps = {
   events: EventStore;
@@ -10,6 +11,8 @@ export type PanelMcpDeps = {
   cards: CardBus;
   /** How often to send progress while waiting, so clients that reset timeouts on progress keep waiting. */
   progressEveryMs?: number;
+  /** 순공 timer tools (study_status, study_start, study_pause, study_stop, study_report). */
+  study?: Pick<StudyToolDeps, 'study' | 'summary'>;
 };
 
 const agentName = z.string().min(1).max(60).default('agent').describe('Who is asking, shown on the iPad');
@@ -83,6 +86,8 @@ export function createPanelMcpServer(deps: PanelMcpDeps): McpServer {
       }
     },
   );
+
+  if (deps.study) registerStudyTools(server, { events, cards, ...deps.study });
 
   return server;
 }
