@@ -27,16 +27,19 @@ export function TenMinuteBlocks({ ms, live = false, label }: { ms: number; live?
 
 /**
  * Minutes of the 10-minute mark just reached while running (10, 20, 30…), for a few seconds, else null.
- * The first value seen sets the baseline, so opening the tab mid-run shows no mark.
+ * `ms` is null until the timer has loaded. The first loaded value sets the baseline, so opening the tab
+ * mid-run shows no mark; leaving the running state clears any mark at once.
  */
-export function useTenMinuteMark(ms: number, running: boolean, showMs = 4000): number | null {
+export function useTenMinuteMark(ms: number | null, running: boolean, showMs = 4000): number | null {
   const last = useRef<number | null>(null);
   const [mark, setMark] = useState<number | null>(null);
-  const blocks = Math.floor(ms / BLOCK_MS);
+  const blocks = ms === null ? null : Math.floor(ms / BLOCK_MS);
 
   useEffect(() => {
+    if (blocks === null) return;
     if (!running) {
       last.current = blocks;
+      setMark(null);
       return;
     }
     if (last.current !== null && blocks > last.current && blocks > 0) setMark(blocks * 10);
@@ -49,5 +52,5 @@ export function useTenMinuteMark(ms: number, running: boolean, showMs = 4000): n
     return () => clearTimeout(t);
   }, [mark, showMs]);
 
-  return mark;
+  return running ? mark : null;
 }

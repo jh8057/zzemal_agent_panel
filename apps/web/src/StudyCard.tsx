@@ -6,7 +6,7 @@ const STATE_LABEL = { idle: '대기', running: '순공 중', paused: '일시정�
 
 /** Start/pause/stop for the 순공 timer, with the current run and today's total. */
 export function StudyCard({ study }: { study: LiveStudy | null }) {
-  const mark = useTenMinuteMark(study?.runMs ?? 0, study?.state === 'running');
+  const mark = useTenMinuteMark(study ? study.runMs : null, study?.state === 'running');
   if (!study) return null;
   const { state, busy } = study;
   return (

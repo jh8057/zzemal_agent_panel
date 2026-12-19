@@ -86,6 +86,17 @@ describe('study mate', () => {
     expect(screen.getByRole('img', { name: '이번 회차 10분 블록 1개' })).toBeInTheDocument();
   });
 
+  it('shows no mark when the page loads during a run already past 10 minutes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal('fetch', vi.fn(async () => json({ ...idle, state: 'running', runMs: 45 * 60_000 })));
+    render(<Harness />);
+    await screen.findByRole('img', { name: '이번 회차 10분 블록 4개' });
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(screen.queryByText(/분 달성/)).not.toBeInTheDocument();
+  });
+
   it('shows the dashboard strip with AI time and seven day bars', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(idle)));
     render(<Harness />);
