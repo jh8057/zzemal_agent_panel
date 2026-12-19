@@ -3,6 +3,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { streamSSE } from 'hono/streaming';
 import { EventStore } from './events.js';
 import { aiWindowStart, StudyStore } from './study.js';
+import { MAX_HISTORY_DAYS, parseDate, studyHistory } from './studyHistory.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { McpHub } from './mcp.js';
 import { Approvals } from './approvals.js';
@@ -90,6 +91,14 @@ export function createApp(options: AppOptions = {}) {
   // 순공 timer and today's AI session time (from activity events around today; aiTime clips to today).
   const studySummary = () => study.summary(events.since(aiWindowStart(now())));
   app.get('/api/study', (c) => c.json(studySummary()));
+  // Per-day 순공 and AI time for the history tab: ?from=YYYY-MM-DD&to=YYYY-MM-DD (inclusive, at most 62 days).
+  app.get('/api/study/history', (c) => {
+    const from = parseDate(c.req.query('from'));
+    const to = parseDate(c.req.query('to'));
+    if (!from || !to || to < from) return c.json({ error: 'bad_range' }, 400);
+    if (Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1 > MAX_HISTORY_DAYS) return c.json({ error: 'range_too_long' }, 400);
+    return c.json(studyHistory(study, events, from, to, now()));
+  });
   app.post('/api/study/:action', (c) => {
     const action = c.req.param('action');
     if (action === 'start') study.start();

@@ -26,10 +26,10 @@ const DAY = 24 * 3600_000;
 
 /** Local midnight of `d` (the panel server's time zone, which is the owner's on the Mac mini). */
 export const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-const dateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+export const dateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-const overlap = (aStart: number, aEnd: number, bStart: number, bEnd: number) => Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
+export const overlap = (aStart: number, aEnd: number, bStart: number, bEnd: number) => Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
 
 /** 순공 timer: runs made of segments (a pause closes a segment, resuming opens a new one). Kept in SQLite. */
 export class StudyStore {
@@ -164,6 +164,19 @@ export class StudyStore {
       : 0;
 
     return { state: this.state(), at: now.toISOString(), runMs, todayMs: week[6].ms, week, ai: aiTime(events, today, now, AI_GAP_MS, this.sessionsSince(addDays(today, -1).toISOString())) };
+  }
+
+  /** Every segment that touches [from, to) (open ones end at `now`), oldest first. With no range, every segment. */
+  segments(from?: Date, to?: Date): { run: number; start: number; end: number }[] {
+    const t = this.now().getTime();
+    const rows = (
+      from && to
+        ? this.db
+            .prepare('SELECT run, start, "end" FROM study_segments WHERE start < ? AND ("end" IS NULL OR "end" > ?) ORDER BY start')
+            .all(to.toISOString(), from.toISOString())
+        : this.db.prepare('SELECT run, start, "end" FROM study_segments ORDER BY start').all()
+    ) as { run: number; start: string; end: string | null }[];
+    return rows.map((r) => ({ run: r.run, start: Date.parse(r.start), end: r.end === null ? t : Date.parse(r.end) }));
   }
 
   close() {

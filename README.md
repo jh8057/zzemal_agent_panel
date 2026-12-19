@@ -26,6 +26,7 @@ Screenshots come from `node scripts/screenshots.mjs` against a running demo (nee
 - **Panel tab**: a 순공 timer, then a grid of buttons defined in one config file (focus mode, music, VS Code, Terminal, notes and so on). Each button calls an MCP tool through the panel server.
 - **Activity tab**: live agent sessions (SSE): a card per session saying whether it is working, needs you or is done, and a conversation feed (request → steps → answer), plus approve / reject cards for risky actions (human in the loop).
 - **Trackpad tab**: the iPad as a mouse and keyboard for the Mac.
+- **History tab (기록)**: a month calendar shaded by 순공, the study streak, and each day's runs and AI sessions.
 - **Dashboard tab**: clock, today's 순공 and AI session time, and the last 7 days. The iPad falls back to this tab when nobody touches it.
 
 ## Architecture
@@ -114,6 +115,12 @@ On macOS, with `PANEL_PAIRING_CODE` set, input reaches the Mac through a small S
 The Panel tab starts with a 순공 timer: 시작 starts a study run, 일시정지 pauses it (paused time does not count), 계속 resumes, 정지 ends the run. The large clock shows the current run; under it are today's total study time and today's AI session time. Runs are stored in SQLite (`study_runs`, `study_segments` in the panel database), so a restart of the server keeps them, and the clock keeps ticking on the iPad between refreshes.
 
 AI session time is worked out from activity events: for each session (or each agent when an event has no session id), from the first to the last event, split wherever nothing happened for more than 10 minutes. Panel button presses are left out. The Dashboard shows a strip under the clock with today's 순공 (or the running clock), today's AI session time and count, and the last 7 days as small bars. API: `GET /api/study`, `POST /api/study/start|pause|stop`; "today" is the server's local day, and work that started before midnight counts for the part after it. Sessions an agent declares with `session_start` / `session_end` (see the panel MCP server) count from start to end.
+
+## History (공부 기록)
+
+The 기록 tab shows one month at a time (‹ › to move). Each day on the calendar is shaded by its 순공 (none, under 30 minutes, under an hour, under two hours, two hours or more) with the minutes written in, and a small dot marks days with AI session time. Above it: this month's total, days studied, and the streak (days in a row with any 순공, counted up to today, or yesterday while today has none yet) with the longest streak ever. Tap a day to see its runs (start, end, length; a run across midnight is split between the days) and its AI session time, with the sessions agents declared (`session_start` / `session_end`) by title, time and summary.
+
+API: `GET /api/study/history?from=YYYY-MM-DD&to=YYYY-MM-DD` (inclusive, at most 62 days, local days of the server).
 
 ## Dashboard
 

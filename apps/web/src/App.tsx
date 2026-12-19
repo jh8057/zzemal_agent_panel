@@ -8,6 +8,7 @@ import { PanelTab } from './PanelTab';
 import { ActivityTab } from './ActivityTab';
 import { DashboardTab } from './DashboardTab';
 import { TrackpadTab } from './TrackpadTab';
+import { HistoryTab } from './HistoryTab';
 import { AgentCards } from './AgentCards';
 import { useNow } from './useNow';
 import { PairScreen } from './PairScreen';
@@ -16,6 +17,7 @@ const TAB_ICON: Record<TabId, string> = {
   panel: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   activity: 'M3 12h4l3-8 4 16 3-8h4',
   trackpad: 'M4 5h16v11H4zM8 20h8M12 16v4',
+  history: 'M4 6h16v14H4zM4 10h16M9 3v5M15 3v5',
   dashboard: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
 };
 
@@ -84,6 +86,7 @@ function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
         {tab === 'panel' && <PanelTab study={study} />}
         {tab === 'activity' && <ActivityTab events={activity.events} state={activity.state} focusId={activity.newApproval} />}
         {tab === 'trackpad' && <TrackpadTab />}
+        {tab === 'history' && <HistoryTab />}
         {tab === 'dashboard' && <DashboardTab study={study} />}
       </main>
 

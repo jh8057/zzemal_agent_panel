@@ -1,0 +1,78 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HistoryTab, level } from './HistoryTab';
+import type { StudyHistory } from './api';
+
+const MIN = 60_000;
+const iso = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).toISOString();
+
+function month(y: number, m: number, fill: (date: string, day: number) => Partial<StudyHistory['days'][number]> = () => ({})): StudyHistory {
+  const last = new Date(y, m + 1, 0).getDate();
+  const key = (d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  return {
+    from: key(1),
+    to: key(last),
+    days: Array.from({ length: last }, (_, i) => ({ date: key(i + 1), ms: 0, runs: [], ai: { ms: 0, sessions: 0, declared: [] }, ...fill(key(i + 1), i + 1) })),
+    streak: { current: 2, longest: 5 },
+  };
+}
+
+describe('HistoryTab', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('shows the month, the streak and the selected day with runs and AI sessions', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      urls.push(url);
+      const dec = url.includes('2026-12-01');
+      const body = dec
+        ? month(2026, 11, (_, d) =>
+            d === 19
+              ? {
+                  ms: 90 * MIN,
+                  runs: [{ start: iso(19, 9), end: iso(19, 10, 30), ms: 90 * MIN }],
+                  ai: { ms: 60 * MIN, sessions: 1, declared: [{ id: 'cc', agent: 'claude', title: 'README 정리', started: iso(19, 11), ended: iso(19, 12), summary: '스크린샷 추가' }] },
+                }
+              : d === 18
+                ? { ms: 150 * MIN, runs: [{ start: iso(18, 20), end: iso(18, 22, 30), ms: 150 * MIN }] }
+                : {},
+          )
+        : month(2026, 10);
+      return new Response(JSON.stringify(body), { status: 200 });
+    }));
+    render(<HistoryTab today={new Date(2026, 11, 19, 15)} />);
+
+    expect(await screen.findByRole('heading', { name: '2026년 12월' })).toBeInTheDocument();
+    const stats = await screen.findByLabelText('이번 달 요약');
+    expect(stats).toHaveTextContent('이번 달 순공4시간 0분');
+    expect(stats).toHaveTextContent('공부한 날2일');
+    expect(stats).toHaveTextContent('연속2일 최장 5일');
+    expect(urls[0]).toBe('/api/study/history?from=2026-12-01&to=2026-12-31');
+
+    const detail = screen.getByRole('region', { name: '하루 기록' });
+    expect(detail).toHaveTextContent('순공 1시간 30분 · AI 세션 1시간 0분 (1회)');
+    expect(within(detail).getByRole('list', { name: '순공 회차' })).toHaveTextContent('09:00–10:30');
+    expect(within(detail).getByRole('list', { name: 'AI 세션' })).toHaveTextContent('README 정리claude · 11:00–12:00스크린샷 추가');
+
+    const day18 = screen.getByRole('gridcell', { name: '18일 2시간 30분' });
+    expect(day18).toHaveClass('lv-4');
+    await userEvent.click(day18);
+    expect(screen.getByRole('region', { name: '하루 기록' })).toHaveTextContent('20:00–22:30');
+
+    await userEvent.click(screen.getByRole('button', { name: '이전 달' }));
+    expect(await screen.findByRole('heading', { name: '2026년 11월' })).toBeInTheDocument();
+    expect(urls.at(-1)).toBe('/api/study/history?from=2026-11-01&to=2026-11-30');
+    expect(await screen.findByText('이날은 기록이 없어요.')).toBeInTheDocument();
+  });
+
+  it('says so when history cannot load', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
+    render(<HistoryTab today={new Date(2026, 11, 19)} />);
+    expect(await screen.findByText('공부 기록을 못 불러왔어요 (500)')).toBeInTheDocument();
+  });
+
+  it('shades by study time', () => {
+    expect([0, 10, 45, 90, 150].map((m) => level(m * MIN))).toEqual([0, 1, 2, 3, 4]);
+  });
+});
