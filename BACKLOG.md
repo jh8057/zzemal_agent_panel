@@ -21,7 +21,7 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 
 - [x] R1. (PR #13) Remove fake data from normal runs: drop the fake MCP server and its six buttons, the made-up dashboard cards (schedule, builds, records) and `/api/dashboard`, and run the fake activity generator only in demo mode. Panel buttons become real Mac actions.
 - [x] R2. (PR #14) Pairing: when `PANEL_PAIRING_CODE` is set, the iPad enters it once and gets a session cookie; every iPad route (`/api/*` except hooks, and the trackpad WebSocket) needs it. Required before real executors are turned on.
-- [ ] R3. Real Mac quick actions: `open` for URLs and apps and `shortcuts run` for Shortcuts on macOS (fixed argv, no shell), fake executor kept for tests and other systems.
+- [x] R3. (PR #15) Real Mac quick actions: `open` for URLs and apps and `shortcuts run` for Shortcuts on macOS (fixed argv, no shell), fake executor kept for tests and other systems.
 - [ ] R4. Real trackpad on macOS: a helper that posts pointer, scroll and key events (needs Accessibility permission), fake receiver kept for tests and other systems.
 - [ ] R5. Study tools for agents: `study_status`, `study_start`, `study_stop` and a daily report on the panel MCP server, so Claude Code can read and drive the 순공 timer (AI part for the portfolio).
 - [ ] R6. Explicit AI session start / end through the panel MCP server (from item 9).

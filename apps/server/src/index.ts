@@ -13,6 +13,7 @@ import { loadPanelConfig } from './panel.js';
 import { McpHub } from './mcp.js';
 import { EventStore } from './events.js';
 import { loadSessionSecret, Pairing } from './pairing.js';
+import { chooseMacExecutor, MAC_CALL_TIMEOUT_MS, RealMacExecutor } from './macActions.js';
 import { startFakeEvents } from './fakeEvents.js';
 
 loadRootEnv(); // repo-root .env (git-ignored); shell variables still win
@@ -36,8 +37,6 @@ const events = new EventStore(dbPath);
 // Made-up agent activity only in demo mode; a normal run shows only real events (Claude Code hooks, panel MCP, buttons).
 if (demo) startFakeEvents(events);
 
-// MCP servers for the buttons (connected on first use).
-const mcp = new McpHub(panel.servers);
 
 // Agents reach the panel's MCP server at /mcp; PANEL_MCP_TOKEN (in .env) protects it.
 const mcpToken = process.env.PANEL_MCP_TOKEN || undefined;
@@ -61,6 +60,13 @@ const pairing = new Pairing(
   Date.now,
   pairingCode ? loadSessionSecret(fileURLToPath(new URL('../../../data/session-secret', import.meta.url))) : undefined,
 );
+
+// Mac quick actions: real `open` / `shortcuts` on macOS once pairing is on, otherwise a fake that says why.
+const macExecutor = chooseMacExecutor({ platform: process.platform, demo, paired: pairing.enabled, setting: process.env.MAC_EXECUTOR });
+console.log(`Mac quick actions: ${macExecutor instanceof RealMacExecutor ? 'real (open, shortcuts)' : 'fake'}`);
+
+// MCP servers for the buttons (connected on first use).
+const mcp = new McpHub(panel.servers, { macExecutor, callTimeoutMs: MAC_CALL_TIMEOUT_MS });
 
 const app = createApp({ webRoot, panel, events, mcp, mcpToken, study, pairing });
 
