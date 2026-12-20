@@ -35,6 +35,9 @@ export function seedDemo(events: EventStore, study: StudyStore, now = new Date()
     study.record(start, new Date(start.getTime() + minutes * MIN));
   });
 
+  // A 2-hour daily goal, so the timer card and the 기록 calendar show it.
+  study.setGoal(120);
+
   // Today: a 50-minute run that ended an hour ago, if that is still today.
   const runEnd = new Date(now.getTime() - 60 * MIN);
   const runStart = new Date(runEnd.getTime() - 50 * MIN);

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudyCard, StudyStrip } from './StudyCard';
-import { clock, duration, useStudy } from './useStudy';
+import { clock, duration, goalLabel, useStudy } from './useStudy';
 import { study as idle } from './test-utils';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -29,6 +29,9 @@ describe('study mate', () => {
     expect(clock(3723_000)).toBe('1:02:03');
     expect(duration(59_000)).toBe('0분');
     expect(duration(125 * 60_000)).toBe('2시간 5분');
+    expect(goalLabel(120 * 60_000)).toBe('2시간');
+    expect(goalLabel(90 * 60_000)).toBe('1시간 30분');
+    expect(goalLabel(45 * 60_000)).toBe('45분');
   });
 
   it('starts, pauses and stops through the server', async () => {
@@ -122,6 +125,39 @@ describe('study mate', () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ ...idle, ai: { ...idle.ai, open: 1 } })));
     render(<Harness />);
     expect(await screen.findByRole('region', { name: '스터디 메이트' })).toHaveTextContent('2회 · 진행 중 1');
+  });
+
+  it('sets, shows and clears the daily goal', async () => {
+    const puts: unknown[] = [];
+    let state: typeof idle & { goalMs?: number | null } = idle;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        expect(url).toBe('/api/study/goal');
+        const { minutes } = JSON.parse(String(init.body)) as { minutes: number | null };
+        puts.push(minutes);
+        state = { ...state, goalMs: minutes === null ? null : minutes * 60_000 };
+      }
+      return json(state);
+    }));
+    render(<Harness />);
+    const card = await screen.findByRole('region', { name: '순공 타이머' });
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '하루 목표' }), '60');
+    const bar = await screen.findByRole('progressbar', { name: '오늘 목표' });
+    expect(bar).toHaveAttribute('aria-valuenow', '75');
+    expect(card).toHaveTextContent('목표 1시간 · 75% · 남은 15분');
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '하루 목표' }), '');
+    await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
+    expect(puts).toEqual([60, null]);
+  });
+
+  it('says 달성 once today reaches the goal', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ ...idle, todayMs: 130 * 60_000, goalMs: 120 * 60_000 })));
+    render(<Harness />);
+    expect(await screen.findByRole('progressbar', { name: '오늘 목표' })).toHaveAttribute('aria-valuenow', '100');
+    expect(screen.getByRole('region', { name: '순공 타이머' })).toHaveTextContent('목표 2시간 달성');
   });
 
   it('shows an error when the timer cannot load', async () => {

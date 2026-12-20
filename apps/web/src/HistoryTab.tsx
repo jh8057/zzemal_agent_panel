@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { fetchHistory, type HistoryDay, type StudyHistory } from './api';
-import { duration } from './useStudy';
+import { duration, goalLabel } from './useStudy';
 import { TenMinuteBlocks } from './TenMinutes';
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -51,6 +51,8 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
   const days = history?.days ?? [];
   const total = days.reduce((sum, d) => sum + d.ms, 0);
   const studied = days.filter((d) => d.ms > 0).length;
+  const goal = history?.goalMs ?? null;
+  const met = (d: HistoryDay) => goal !== null && d.ms >= goal;
   const day = days.find((d) => d.date === selected);
   const blanks = month.getDay();
   const todayKey = dayKey(today);
@@ -75,6 +77,12 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
               <dt>공부한 날</dt>
               <dd>{studied}일</dd>
             </div>
+            {goal !== null && (
+              <div>
+                <dt>목표 {goalLabel(goal)} 달성</dt>
+                <dd>{days.filter(met).length}일</dd>
+              </div>
+            )}
             <div>
               <dt>연속</dt>
               <dd>
@@ -104,13 +112,18 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
                 key={d.date}
                 role="gridcell"
                 aria-selected={d.date === selected}
-                aria-label={`${Number(d.date.slice(8))}일 ${duration(d.ms)}`}
-                className={`cal-day lv-${level(d.ms)}${d.date === todayKey ? ' today' : ''}${d.date === selected ? ' selected' : ''}`}
+                aria-label={`${Number(d.date.slice(8))}일 ${duration(d.ms)}${met(d) ? ' 목표 달성' : ''}`}
+                className={`cal-day lv-${level(d.ms)}${met(d) ? ' goal-met' : ''}${d.date === todayKey ? ' today' : ''}${d.date === selected ? ' selected' : ''}`}
                 onClick={() => setSelected(d.date)}
               >
                 <span className="cal-num">{Number(d.date.slice(8))}</span>
                 {d.ms > 0 && <span className="cal-ms">{Math.floor(d.ms / 60_000)}분</span>}
                 {d.ai.ms > 0 && <span className="cal-ai" aria-hidden="true" />}
+                {met(d) && (
+                  <span className="cal-goal" aria-hidden="true">
+                    ✓
+                  </span>
+                )}
               </button>
             ))}
           </div>

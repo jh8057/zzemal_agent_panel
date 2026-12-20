@@ -33,6 +33,8 @@ export type StudyReport = {
   bestDay: { date: string; minutes: number } | null;
   studyDays: number;
   ai: { minutes: number; sessions: number };
+  /** Daily goal, null when none is set. */
+  goalMinutes: number | null;
   lines: string[];
 };
 
@@ -51,6 +53,10 @@ export function studyReport(s: StudySummary): StudyReport {
     `최근 7일 합계 ${duration(weekMs)} · 공부한 날 ${s.week.filter((d) => d.ms > 0).length}일${best ? ` · 가장 많이 한 날 ${best.date} ${duration(best.ms)}` : ''}`,
     `오늘 AI 세션 ${duration(s.ai.todayMs)} (${s.ai.sessions}회${s.ai.open ? `, 진행 중 ${s.ai.open}` : ''})`,
   ];
+  if (s.goalMs) {
+    const pct = Math.floor((s.todayMs / s.goalMs) * 100);
+    lines.splice(2, 0, `오늘 목표 ${duration(s.goalMs)} · ${s.todayMs >= s.goalMs ? '달성' : `${pct}% (남은 ${duration(s.goalMs - s.todayMs)})`}`);
+  }
   return {
     state: s.state,
     runMinutes: minutes(s.runMs),
@@ -60,6 +66,7 @@ export function studyReport(s: StudySummary): StudyReport {
     bestDay: best ? { date: best.date, minutes: minutes(best.ms) } : null,
     studyDays: s.week.filter((d) => d.ms > 0).length,
     ai: { minutes: minutes(s.ai.todayMs), sessions: s.ai.sessions },
+    goalMinutes: s.goalMs === null ? null : minutes(s.goalMs),
     lines,
   };
 }
@@ -72,6 +79,7 @@ const statusShape = {
   todayMinutes: z.number(),
   aiMinutes: z.number(),
   aiSessions: z.number(),
+  goalMinutes: z.number().nullable(),
 };
 const status = (s: StudySummary) => ({
   state: s.state,
@@ -79,9 +87,10 @@ const status = (s: StudySummary) => ({
   todayMinutes: Math.floor(s.todayMs / MIN),
   aiMinutes: Math.floor(s.ai.todayMs / MIN),
   aiSessions: s.ai.sessions,
+  goalMinutes: s.goalMs === null ? null : Math.floor(s.goalMs / MIN),
 });
 const statusText = (s: StudySummary) =>
-  `${STATE[s.state]} · 이번 회차 ${duration(s.runMs)} · 오늘 순공 ${duration(s.todayMs)} · 오늘 AI 세션 ${duration(s.ai.todayMs)} (${s.ai.sessions}회)`;
+  `${STATE[s.state]} · 이번 회차 ${duration(s.runMs)} · 오늘 순공 ${duration(s.todayMs)} · 오늘 AI 세션 ${duration(s.ai.todayMs)} (${s.ai.sessions}회)${s.goalMs ? ` · 오늘 목표 ${duration(s.goalMs)}` : ''}`;
 
 /**
  * 순공 timer tools on the panel MCP server, so an agent (Claude Code) can read and drive the timer.
@@ -210,6 +219,7 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
         bestDay: z.object({ date: z.string(), minutes: z.number() }).nullable(),
         studyDays: z.number(),
         ai: z.object({ minutes: z.number(), sessions: z.number() }),
+        goalMinutes: z.number().nullable(),
         lines: z.array(z.string()),
       },
       annotations: { readOnlyHint: true },

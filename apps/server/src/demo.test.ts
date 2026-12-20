@@ -42,5 +42,6 @@ describe('seedDemo', () => {
     expect(h.days[0].ai.declared[0]).toMatchObject({ title: '포트폴리오 README 정리', summary: '설치 방법, 스크린샷, 구조 그림을 추가했어요.' });
     expect(h.days[1].ai.declared[0].title).toBe('공부 기록 탭 설계');
     expect(h.streak).toEqual({ current: 4, longest: 4 });
+    expect(h.goalMs).toBe(120 * 60_000);
   });
 });

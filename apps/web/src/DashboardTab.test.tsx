@@ -21,6 +21,7 @@ describe('DashboardTab', () => {
       busy: false,
       error: null,
       act: async () => {},
+      setGoal: async () => {},
     };
     render(<DashboardTab study={study} />);
     expect(screen.getByRole('region', { name: '스터디 메이트' })).toHaveTextContent('오늘 순공');

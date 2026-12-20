@@ -1151,3 +1151,24 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .day-runs li { align-items: center; gap: 12px; }
 .day-runs .ten-blocks { flex: 1; justify-content: flex-end; }
 .day-runs .ten-block { width: 14px; height: 10px; border-radius: 3px; }
+
+/* ───────── daily goal ───────── */
+.study-goal { grid-column: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 6px; font-size: 14px; color: var(--muted); }
+.goal-bar { position: relative; width: 160px; height: 8px; border-radius: 999px; background: var(--glass-2); overflow: hidden; }
+.goal-bar::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--pct, 0%); background: var(--lime); border-radius: inherit; transition: width 0.6s ease; }
+.study-goal.done .goal-text { color: var(--lime); font-weight: 600; }
+.goal-pick { display: inline-flex; align-items: center; gap: 8px; }
+.goal-pick select {
+  font: inherit;
+  color: var(--text);
+  background: var(--glass-2);
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  padding: 6px 10px;
+  min-height: 36px;
+}
+.cal-goal { position: absolute; bottom: 6px; right: 8px; font-size: 12px; color: var(--lime); }
+.cal-day.lv-4 .cal-goal { color: #11130c; }
+.cal-day.goal-met { box-shadow: inset 0 0 0 1px rgba(212, 250, 76, 0.55); }
+.cal-day.goal-met.today { box-shadow: inset 0 0 0 1px var(--lime); }
+.cal-day.goal-met.selected { box-shadow: inset 0 0 0 2px var(--text); }

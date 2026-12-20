@@ -18,7 +18,13 @@ export type StudySummary = {
   week: DayTotal[];
   /** `open`: sessions an agent started over MCP and has not ended yet. */
   ai: { todayMs: number; sessions: number; open: number };
+  /** Daily 순공 goal, or null when none is set. */
+  goalMs: number | null;
 };
+
+/** Allowed daily goal, in minutes. */
+export const GOAL_MIN_MINUTES = 10;
+export const GOAL_MAX_MINUTES = 16 * 60;
 
 type Segment = { start: number; end: number | null };
 
@@ -52,6 +58,10 @@ export class StudyStore {
       ended TEXT,
       summary TEXT
     );
+    CREATE TABLE IF NOT EXISTS study_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS study_segments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       run INTEGER NOT NULL REFERENCES study_runs(id),
@@ -84,6 +94,26 @@ export class StudyStore {
     this.closeSegment();
     this.db.prepare('UPDATE study_runs SET stopped = ? WHERE stopped IS NULL').run(this.now().toISOString());
     return this.state();
+  }
+
+  /** Daily 순공 goal in ms, or null when none is set. */
+  goal(): number | null {
+    const row = this.db.prepare("SELECT value FROM study_settings WHERE key = 'goal_minutes'").get() as { value: string } | undefined;
+    const minutes = row ? Number(row.value) : NaN;
+    return Number.isInteger(minutes) && minutes > 0 ? minutes * 60_000 : null;
+  }
+
+  /** Sets the daily goal in whole minutes (GOAL_MIN_MINUTES to GOAL_MAX_MINUTES), or clears it with null. False when out of range. */
+  setGoal(minutes: number | null): boolean {
+    if (minutes === null) {
+      this.db.prepare("DELETE FROM study_settings WHERE key = 'goal_minutes'").run();
+      return true;
+    }
+    if (!Number.isInteger(minutes) || minutes < GOAL_MIN_MINUTES || minutes > GOAL_MAX_MINUTES) return false;
+    this.db
+      .prepare("INSERT INTO study_settings (key, value) VALUES ('goal_minutes', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .run(String(minutes));
+    return true;
   }
 
   /** Adds a finished run (one segment), e.g. for the demo's past week. */
@@ -170,7 +200,7 @@ export class StudyStore {
         )
       : 0;
 
-    return { state: this.state(), at: now.toISOString(), runMs, todayMs: week[6].ms, week, ai: aiTime(events, today, now, AI_GAP_MS, this.sessionsSince(addDays(today, -1).toISOString())) };
+    return { state: this.state(), at: now.toISOString(), runMs, todayMs: week[6].ms, week, ai: aiTime(events, today, now, AI_GAP_MS, this.sessionsSince(addDays(today, -1).toISOString())), goalMs: this.goal() };
   }
 
   /** Every segment that touches [from, to) (open ones end at `now`), oldest first. With no range, every segment. */

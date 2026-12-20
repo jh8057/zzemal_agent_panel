@@ -108,6 +108,48 @@ describe('aiTime', () => {
   });
 });
 
+describe('daily goal', () => {
+  it('is stored, kept across restarts, range-checked and cleared', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'study-'));
+    try {
+      const first = new StudyStore(join(dir, 'panel.sqlite'));
+      expect(first.goal()).toBeNull();
+      expect(first.setGoal(120)).toBe(true);
+      first.close();
+      const second = new StudyStore(join(dir, 'panel.sqlite'));
+      expect(second.goal()).toBe(120 * MIN);
+      expect(second.summary().goalMs).toBe(120 * MIN);
+      expect(second.setGoal(5)).toBe(false);
+      expect(second.setGoal(17 * 60)).toBe(false);
+      expect(second.setGoal(30.5)).toBe(false);
+      expect(second.goal()).toBe(120 * MIN);
+      expect(second.setGoal(null)).toBe(true);
+      expect(second.goal()).toBeNull();
+      second.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('is set over the API and comes back in the summary and history', async () => {
+    const c = clock(at(9));
+    const study = new StudyStore(':memory:', c.now);
+    const app = createApp({ now: c.now, events: new EventStore(':memory:', c.now), study, sweepMs: 0 });
+    const put = (body: unknown) =>
+      app.request('/api/study/goal', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+    const set = await put({ minutes: 90 });
+    expect(set.status).toBe(200);
+    expect((await set.json()).goalMs).toBe(90 * MIN);
+    expect((await (await app.request('/api/study')).json()).goalMs).toBe(90 * MIN);
+    expect((await (await app.request('/api/study/history?from=2026-12-17&to=2026-12-17')).json()).goalMs).toBe(90 * MIN);
+    expect((await put({ minutes: 'lots' })).status).toBe(400);
+    expect((await put({ minutes: 3 })).status).toBe(400);
+    expect((await put({})).status).toBe(400);
+    expect((await (await put({ minutes: null })).json()).goalMs).toBeNull();
+  });
+});
+
 describe('study API', () => {
   it('runs the timer and reports AI time from today\'s activity', async () => {
     const c = clock(at(9));
