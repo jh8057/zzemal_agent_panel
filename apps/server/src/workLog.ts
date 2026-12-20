@@ -1,6 +1,6 @@
 import type { EventStore } from './events.js';
 import { duration, hm } from './format.js';
-import { addDays, dateKey, startOfDay, type StudyStore } from './study.js';
+import { addDays, AI_LOOKBACK_MS, AI_SESSION_MAX_MS, aiTime, dateKey, startOfDay, type AiSession, type StudyStore } from './study.js';
 import { MAX_HISTORY_DAYS, parseDate, studyHistory, type HistoryDay } from './studyHistory.js';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -32,7 +32,13 @@ export function workLog(study: StudyStore, events: EventStore, from: Date, to: D
   const { days } = studyHistory(study, events, from, to, now);
   const aiDays = days.filter((d) => d.ai.ms > 0 || d.ai.declared.length > 0);
   const aiMs = days.reduce((sum, d) => sum + d.ai.ms, 0);
-  const sessions = days.reduce((sum, d) => sum + d.ai.sessions, 0);
+  // Count sessions over the whole range at once: a session across midnight shows on both days but is one session.
+  const start = startOfDay(from);
+  const end = addDays(startOfDay(to), 1);
+  const since = new Date(start.getTime() - AI_LOOKBACK_MS).toISOString();
+  const open = (d: AiSession) => (d.ended === null ? Math.min(now.getTime(), Date.parse(d.started) + AI_SESSION_MAX_MS) : Date.parse(d.ended));
+  const inRange = study.sessionsSince(since).filter((d) => Date.parse(d.started) < end.getTime() && open(d) > start.getTime());
+  const sessions = start < now ? aiTime(events.since(since), start, now, undefined, inRange, end).sessions : 0;
   const studyMs = days.reduce((sum, d) => sum + d.ms, 0);
   // A declared session that crosses midnight shows on both days; count it once.
   const declared = new Set(days.flatMap((d) => d.ai.declared.map((s) => `${s.id}@${s.started}`))).size;
