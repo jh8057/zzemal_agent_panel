@@ -3,8 +3,10 @@ import { createApp } from './app.js';
 import { EventStore } from './events.js';
 import { Pairing } from './pairing.js';
 import { choosePromptPaster, FakePromptPaster, MacPromptPaster, parsePromptInput, PromptStore, STARTER_PROMPTS } from './prompts.js';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { FakeInputReceiver, type InputEvent, type InputReceiver } from './trackpad.js';
-import type { MacInputReceiver } from './trackpadMac.js';
+import { MacInputReceiver } from './trackpadMac.js';
 
 const json = (body: unknown, method = 'POST') => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -45,7 +47,7 @@ describe('PromptStore', () => {
 describe('MacPromptPaster', () => {
   const receiver = (note?: string) => {
     const sent: InputEvent[] = [];
-    return { sent, r: { ensure: async () => {}, handle: (e: InputEvent) => void sent.push(e), status: () => ({ real: true, note }) } };
+    return { sent, r: { ready: async () => {}, handle: (e: InputEvent) => void sent.push(e), status: () => ({ real: true, note }) } };
   };
 
   it('copies the text, then presses ⌘V and Enter when asked', async () => {
@@ -62,6 +64,47 @@ describe('MacPromptPaster', () => {
     const result = await new MacPromptPaster(r, async () => {}, 0).paste('x', false);
     expect(result).toEqual({ real: true, note: '클립보드에 넣었어요. 손쉬운 사용 권한이 필요해요' });
     expect(sent).toEqual([]);
+  });
+});
+
+describe('MacPromptPaster with the helper', () => {
+  const fixture = fileURLToPath(new URL('./__fixtures__/fake-trackpad-helper.mjs', import.meta.url));
+  it('waits for the first permission report, so a helper without Accessibility is not taken as ready', async () => {
+    const r = new MacInputReceiver(async () => spawn(process.execPath, [fixture], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, HELPER_TRUSTED: '0' } }), 0);
+    try {
+      const result = await new MacPromptPaster(r, async () => {}, 0).paste('x', true);
+      expect(result.real).toBe(true);
+      expect(result.note).toContain('손쉬운 사용');
+    } finally {
+      r.close();
+    }
+  });
+});
+
+describe('MacPromptPaster queue', () => {
+  it('runs one copy, ⌘V and Enter at a time, so concurrent pastes keep their own text', async () => {
+    const steps: string[] = [];
+    let clipboard = '';
+    const r = {
+      ready: async () => {},
+      status: () => ({ real: true }),
+      handle: (e: InputEvent) => void steps.push(e.t === 'shortcut' ? `paste:${clipboard}` : 'enter'),
+    };
+    const copy = async (t: string) => {
+      await new Promise((res) => setTimeout(res, t === 'a' ? 20 : 0));
+      clipboard = t;
+    };
+    const paster = new MacPromptPaster(r, copy, 5);
+    await Promise.all([paster.paste('a', true), paster.paste('b', true)]);
+    expect(steps).toEqual(['paste:a', 'enter', 'paste:b', 'enter']);
+  });
+
+  it('keeps going after a failed paste', async () => {
+    const r = { ready: async () => {}, status: () => ({ real: true }), handle: () => {} };
+    let n = 0;
+    const paster = new MacPromptPaster(r, async () => { if (n++ === 0) throw new Error('fail'); }, 0);
+    await expect(paster.paste('a', false)).rejects.toThrow('fail');
+    await expect(paster.paste('b', false)).resolves.toEqual({ real: true });
   });
 });
 

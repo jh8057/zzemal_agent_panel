@@ -156,16 +156,25 @@ export const pbcopy: CopyToClipboard = (text) =>
  * (and Enter when asked). Pasting keeps line breaks and Hangul intact, where typing key by key would not.
  */
 export class MacPromptPaster implements PromptPaster {
+  /** One paste at a time: two at once would share the clipboard and could both paste the second prompt. */
+  private queue: Promise<unknown> = Promise.resolve();
+
   constructor(
-    private readonly receiver: Pick<MacInputReceiver, 'ensure' | 'handle' | 'status'>,
+    private readonly receiver: Pick<MacInputReceiver, 'ready' | 'handle' | 'status'>,
     private readonly copy: CopyToClipboard = pbcopy,
     private readonly submitDelayMs = 200,
   ) {}
 
-  async paste(text: string, submit: boolean): Promise<PasteResult> {
+  paste(text: string, submit: boolean): Promise<PasteResult> {
+    const run = this.queue.then(() => this.pasteNow(text, submit));
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
+  private async pasteNow(text: string, submit: boolean): Promise<PasteResult> {
     await this.copy(text);
-    // The helper drops input while it starts, so make sure it runs first.
-    await this.receiver.ensure();
+    // The helper drops input while it starts, and its permission report comes just after: wait for both.
+    await this.receiver.ready();
     const status = this.receiver.status();
     if (status.note) return { real: true, note: `클립보드에 넣었어요. ${status.note}` };
     this.receiver.handle({ t: 'shortcut', combo: 'cmd+v' });
