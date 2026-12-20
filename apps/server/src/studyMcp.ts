@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { CardBus } from './cards.js';
 import type { EventStore } from './events.js';
-import type { StudyStore, StudySummary } from './study.js';
+import { GOAL_MAX_MINUTES, GOAL_MIN_MINUTES, type StudyStore, type StudySummary } from './study.js';
 import { lastDays, parseRange, workLog } from './workLog.js';
 
 export type StudyToolDeps = {
@@ -160,6 +160,29 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
       study.stop();
     },
     (agent, s) => ({ title: `${agent}: 순공 정지`, lines: [`오늘 순공 ${duration(s.todayMs)}`] }),
+  );
+
+  server.registerTool(
+    'study_goal',
+    {
+      title: 'Set the daily 순공 goal',
+      description:
+        'Sets the daily study goal in minutes (10 to 960), or clears it with minutes: null. The timer card, the dashboard and the 기록 calendar use it. Shows a card on the iPad.',
+      inputSchema: {
+        minutes: z.number().int().min(GOAL_MIN_MINUTES).max(GOAL_MAX_MINUTES).nullable().describe('Daily goal in minutes, or null to clear it'),
+        agent: agentName,
+      },
+      outputSchema: statusShape,
+    },
+    async ({ minutes, agent }) => {
+      study.setGoal(minutes);
+      const s = summary();
+      const title = minutes === null ? `${agent}: 하루 목표 지움` : `${agent}: 하루 목표 ${duration(minutes * MIN)}`;
+      const lines = [`오늘 순공 ${duration(s.todayMs)}${s.goalMs ? ` · ${Math.min(100, Math.floor((s.todayMs / s.goalMs) * 100))}%` : ''}`];
+      cards.show({ agent, level: 'info', title, lines });
+      events.add({ agent, tool: 'study_goal', input: title, status: 'ok', result: statusText(s) });
+      return { content: [{ type: 'text', text: statusText(s) }], structuredContent: status(s) };
+    },
   );
 
   server.registerTool(
