@@ -132,3 +132,13 @@ export async function fetchHistory(from: string, to: string): Promise<StudyHisto
   if (!res.ok || !Array.isArray(body?.days) || !body?.streak) throw new Error(`공부 기록을 못 불러왔어요 (${res.status})`);
   return body;
 }
+
+export type WorkLog = { from: string; to: string; aiMs: number; sessions: number; declared: number; studyMs: number; aiDays: number; markdown: string };
+
+/** AI work log for a range as Markdown, `from` and `to` as YYYY-MM-DD (inclusive). */
+export async function fetchWorkLog(from: string, to: string): Promise<WorkLog> {
+  const res = await fetch(`/api/study/worklog?from=${from}&to=${to}`);
+  const body = (await res.json().catch(() => null)) as WorkLog | null;
+  if (!res.ok || typeof body?.markdown !== 'string') throw new Error(`AI 작업 기록을 못 불러왔어요 (${res.status})`);
+  return body;
+}

@@ -3,7 +3,8 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { streamSSE } from 'hono/streaming';
 import { EventStore } from './events.js';
 import { aiWindowStart, StudyStore } from './study.js';
-import { MAX_HISTORY_DAYS, parseDate, studyHistory } from './studyHistory.js';
+import { studyHistory } from './studyHistory.js';
+import { parseRange, workLog } from './workLog.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { McpHub } from './mcp.js';
 import { Approvals } from './approvals.js';
@@ -93,11 +94,15 @@ export function createApp(options: AppOptions = {}) {
   app.get('/api/study', (c) => c.json(studySummary()));
   // Per-day 순공 and AI time for the history tab: ?from=YYYY-MM-DD&to=YYYY-MM-DD (inclusive, at most 62 days).
   app.get('/api/study/history', (c) => {
-    const from = parseDate(c.req.query('from'));
-    const to = parseDate(c.req.query('to'));
-    if (!from || !to || to < from) return c.json({ error: 'bad_range' }, 400);
-    if (Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1 > MAX_HISTORY_DAYS) return c.json({ error: 'range_too_long' }, 400);
-    return c.json(studyHistory(study, events, from, to, now()));
+    const range = parseRange(c.req.query('from'), c.req.query('to'));
+    if ('error' in range) return c.json(range, 400);
+    return c.json(studyHistory(study, events, range.from, range.to, now()));
+  });
+  // AI work log for a range as Markdown (same range rules as history), for a portfolio or a retro.
+  app.get('/api/study/worklog', (c) => {
+    const range = parseRange(c.req.query('from'), c.req.query('to'));
+    if ('error' in range) return c.json(range, 400);
+    return c.json(workLog(study, events, range.from, range.to, now()));
   });
   // Daily 순공 goal: { minutes: 10..960 } sets it, { minutes: null } clears it. Answers with the new summary.
   app.put('/api/study/goal', async (c) => {
@@ -189,7 +194,7 @@ export function createApp(options: AppOptions = {}) {
   // The panel's own MCP server (Streamable HTTP, stateless): agents call show_card and request_approval here.
   app.all('/mcp', async (c) => {
     if (!authorized(c.req.header('authorization'))) return c.json({ error: 'unauthorized' }, 401);
-    const server = createPanelMcpServer({ events, approvals, cards, study: { study, summary: studySummary } });
+    const server = createPanelMcpServer({ events, approvals, cards, study: { study, summary: studySummary, now } });
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     await server.connect(transport);
     const res = await transport.handleRequest(c.req.raw);
