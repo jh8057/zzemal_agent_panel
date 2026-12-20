@@ -25,6 +25,7 @@ Screenshots come from `node scripts/screenshots.mjs` against a running demo (nee
 
 - **Panel tab**: a 순공 timer, then a grid of buttons defined in one config file (focus mode, music, VS Code, Terminal, notes and so on). Each button calls an MCP tool through the panel server.
 - **Activity tab**: live agent sessions (SSE): a card per session saying whether it is working, needs you or is done, and a conversation feed (request → steps → answer), plus approve / reject cards for risky actions (human in the loop).
+- **Prompts tab (프롬프트)**: a library of prompts you use often. One tap pastes one into the AI's input box on the Mac (Claude Code, a chat window), or pastes and sends it.
 - **Trackpad tab**: the iPad as a mouse and keyboard for the Mac.
 - **History tab (기록)**: a month calendar shaded by 순공, the study streak, and each day's runs and AI sessions.
 - **Dashboard tab**: clock, today's 순공 and AI session time, and the last 7 days. The iPad falls back to this tab when nobody touches it.
@@ -101,6 +102,20 @@ The hooks POST to `POST /api/hooks/claude` (same bearer token as `/mcp`). Rows c
 - `Stop` logs Claude's last answer (kind `reply`): `last_assistant_message` when Claude Code sends it, otherwise the last main-thread message read from the tail of `transcript_path` (only `.jsonl` files under `~/.claude` are read). It and `SessionEnd` also close steps that never finished. Steps still running after 30 minutes are closed by a sweep every minute.
 
 Full tool outputs and file contents are not stored; requests and answers are kept up to 1500 characters. The panel always answers with an empty 200, so it only watches: it never blocks or changes a tool call, and if the panel is down Claude Code carries on. Calls to the panel's own `show_card` / `request_approval` are skipped because they already log themselves.
+
+## Prompts (프롬프트 보관함)
+
+The 프롬프트 tab keeps prompts you send to AI often ("plan first", "review the diff", "run the tests and fix them"…) as cards. Click the input box on the Mac first (Claude Code in the terminal, a chat window), then on the iPad:
+
+- **붙여넣기** pastes the prompt where the cursor is, so you can add to it before sending.
+- **보내기** pastes it and presses Enter.
+- **편집** changes or deletes a prompt (deleting asks once more); **새 프롬프트** adds one. Titles are up to 60 characters, prompts up to 4000, line breaks kept.
+
+Each card shows how many times it was used, and each paste is logged on the Activity tab (agent `panel`). Prompts live in the panel database (`prompts` table); a new database starts with five Korean starter prompts.
+
+On the Mac the prompt goes onto the clipboard with `/usr/bin/pbcopy` (fixed path, text on stdin, no shell), and the trackpad helper presses ⌘V (and Enter for 보내기). Pasting keeps line breaks and Hangul intact, where typing key by key would not. It replaces what was on the clipboard. Paste is real exactly when the trackpad is real (macOS, `PANEL_PAIRING_CODE` set, not demo, `TRACKPAD` not `fake`) and needs the same Accessibility permission; without it the prompt is still put on the clipboard and the card says so. Elsewhere nothing reaches the Mac and the card says why.
+
+API: `GET /api/prompts`, `POST /api/prompts` and `PUT /api/prompts/:id` (`{ title, body }`), `DELETE /api/prompts/:id`, `POST /api/prompts/:id/paste` (`{ submit: true }` to press Enter). Paste takes only a stored prompt's id, never text from the request.
 
 ## Trackpad
 
