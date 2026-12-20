@@ -60,7 +60,7 @@ export function useStudy(refreshMs = 30_000, refreshKey?: unknown): LiveStudy | 
   const { summary, fetchedAt } = data;
   const extra = summary.state === 'running' ? Math.max(0, now.getTime() - fetchedAt) : 0;
   const week = summary.week.map((d, i) => (i === summary.week.length - 1 ? { ...d, ms: d.ms + extra } : d));
-  return { ...summary, runMs: summary.runMs + extra, todayMs: summary.todayMs + extra, week, busy, error, act, setGoal };
+  return { ...summary, runMs: summary.runMs + extra, segmentMs: (summary.segmentMs ?? 0) + extra, todayMs: summary.todayMs + extra, week, busy, error, act, setGoal };
 }
 
 const EMPTY: StudySummary = { state: 'idle', at: '', runMs: 0, todayMs: 0, week: [], ai: { todayMs: 0, sessions: 0 }, goalMs: null };

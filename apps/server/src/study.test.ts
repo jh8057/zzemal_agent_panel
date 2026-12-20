@@ -24,13 +24,14 @@ describe('StudyStore', () => {
     c.set(at(9, 30));
     expect(s.pause()).toBe('paused');
     c.set(at(10));
-    expect(s.summary()).toMatchObject({ state: 'paused', runMs: 30 * MIN, todayMs: 30 * MIN });
+    expect(s.summary()).toMatchObject({ state: 'paused', runMs: 30 * MIN, segmentMs: 0, todayMs: 30 * MIN });
     s.start();
     c.set(at(10, 15));
-    expect(s.summary()).toMatchObject({ state: 'running', runMs: 45 * MIN, todayMs: 45 * MIN });
+    // segmentMs counts only since resuming, for the break nudge.
+    expect(s.summary()).toMatchObject({ state: 'running', runMs: 45 * MIN, segmentMs: 15 * MIN, todayMs: 45 * MIN });
     expect(s.stop()).toBe('idle');
     c.set(at(11));
-    expect(s.summary()).toMatchObject({ state: 'idle', runMs: 0, todayMs: 45 * MIN });
+    expect(s.summary()).toMatchObject({ state: 'idle', runMs: 0, segmentMs: 0, todayMs: 45 * MIN });
   });
 
   it('does nothing odd on repeated presses', () => {

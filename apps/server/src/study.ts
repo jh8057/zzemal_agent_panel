@@ -13,6 +13,8 @@ export type StudySummary = {
   at: string;
   /** Time studied in the current run (start → stop), pauses excluded. */
   runMs: number;
+  /** Time since the timer last started or resumed (0 unless running), for the break nudge. */
+  segmentMs: number;
   todayMs: number;
   /** Last 7 days, oldest first, today last. */
   week: DayTotal[];
@@ -200,7 +202,10 @@ export class StudyStore {
         )
       : 0;
 
-    return { state: this.state(), at: now.toISOString(), runMs, todayMs: week[6].ms, week, ai: aiTime(events, today, now, AI_GAP_MS, this.sessionsSince(addDays(today, -1).toISOString())), goalMs: this.goal() };
+    const open = this.db.prepare('SELECT start FROM study_segments WHERE "end" IS NULL ORDER BY id DESC LIMIT 1').get() as { start: string } | undefined;
+    const segmentMs = open ? Math.max(0, t - Date.parse(open.start)) : 0;
+
+    return { state: this.state(), at: now.toISOString(), runMs, segmentMs, todayMs: week[6].ms, week, ai: aiTime(events, today, now, AI_GAP_MS, this.sessionsSince(addDays(today, -1).toISOString())), goalMs: this.goal() };
   }
 
   /** Every segment that touches [from, to) (open ones end at `now`), oldest first. With no range, every segment. */
