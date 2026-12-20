@@ -30,6 +30,12 @@ Design notes on what the panel may do, who may ask it, and what is still open. T
 - On macOS, real input goes through a Swift helper that only maps those validated messages to CGEvents (no other commands). It runs only with a pairing code set, and needs Accessibility permission, which macOS grants per app. Without pairing, in demo mode or with `TRACKPAD=fake`, the receiver is a virtual pointer.
 - The helper is compiled from the repository's source into `data/bin/` (named by its hash), so an edited source is rebuilt, never a stale binary reused.
 
+## Prompt library
+
+- `POST /api/prompts/:id/paste` pastes only a prompt already stored in the panel database, named by id. It runs `/usr/bin/pbcopy` (fixed path, no arguments, no shell, text on stdin) and then sends ⌘V and optionally Enter through the trackpad helper.
+- It is real only where the trackpad is real (macOS, pairing on, not demo), so it adds no new reach: anyone paired could already type the same text on the Trackpad tab. Prompt text refuses control characters other than newline and tab.
+- Pasting replaces the Mac clipboard. Prompts are stored in plain text in the panel database; do not save secrets in them.
+
 ## Secrets and data
 
 - Machine-specific values (port, LAN address, pairing code, tokens) live in `.env` at the repo root, which is git-ignored. `.env.example` documents each key with a placeholder. The repository is public: real values are never committed.

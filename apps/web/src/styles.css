@@ -1248,3 +1248,116 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .break-dismiss { background: var(--glass-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
 @keyframes nudge-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .break-nudge { animation: none; } }
+/* ───────── Prompts ───────── */
+
+.prompts-tip { margin: 0 0 16px; color: var(--muted); font-size: 16px; }
+.prompts-notice {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  border-left: 4px solid var(--sage);
+  background: var(--sage-dim);
+  font-size: 17px;
+  animation: rise 0.35s var(--ease) both;
+}
+.prompts-notice.notice-warn { border-left-color: var(--amber); background: var(--amber-dim); }
+.prompts-notice.notice-error { border-left-color: var(--coral); background: var(--coral-dim); }
+
+.prompt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.prompt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 200px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: linear-gradient(160deg, var(--glass-2), var(--glass) 70%);
+  animation: rise 0.55s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+.prompt-card[aria-busy='true'] { border-color: var(--lime); box-shadow: 0 0 0 1px var(--lime), 0 0 40px rgba(212, 250, 76, 0.18); }
+.prompt-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.prompt-head h2 { margin: 0; font-size: 21px; font-weight: 600; }
+.prompt-edit {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--glass-2);
+  color: var(--text-2);
+  font-size: 15px;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.prompt-body {
+  flex: 1;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 1.55;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.prompt-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.prompt-uses { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.prompt-actions { display: flex; gap: 8px; }
+.prompt-actions button {
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 600;
+  transition: transform 0.2s var(--ease), opacity 0.2s;
+}
+.prompt-actions button:active { transform: scale(0.96); }
+.prompt-actions button:disabled { opacity: 0.45; }
+.prompt-paste { background: var(--glass-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+.prompt-send { background: var(--lime); color: #11130c; }
+
+.prompt-new {
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  border-color: var(--line-2);
+  color: var(--muted);
+  font-size: 19px;
+}
+
+.prompt-editor {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--glass);
+}
+.prompt-editor label { display: grid; gap: 8px; font-size: 15px; color: var(--muted); }
+.prompt-editor input,
+.prompt-editor textarea {
+  padding: 14px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--bg-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.prompt-editor textarea { resize: vertical; }
+.prompt-error { margin: 0; color: var(--coral); }
+.prompt-delete { margin-left: auto; }
+
+/* Six tabs: tighter dock on narrower screens (iPad portrait). */
+@media (max-width: 1100px) {
+  .tab { padding: 0 16px; gap: 8px; font-size: 16px; }
+}
