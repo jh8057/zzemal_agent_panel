@@ -12,6 +12,7 @@ import { createPanelMcpServer } from './panelMcp.js';
 import { ClaudeHooks, type HookInput } from './claudeHooks.js';
 import { isRiskyInConfig, splitTool, type PanelConfig } from './panel.js';
 import { Pairing } from './pairing.js';
+import { FakePromptPaster, parsePromptInput, PromptStore, type PromptPaster } from './prompts.js';
 
 /** Result card shown on the iPad after a button runs. */
 export type ResultCard = { title: string; status: 'ok' | 'error'; lines: string[] };
@@ -39,6 +40,10 @@ export type AppOptions = {
   sweepMs?: number;
   /** iPad pairing. Defaults to off (every iPad route open). */
   pairing?: Pairing;
+  /** Prompt library. Defaults to an in-memory store with the starter prompts. */
+  prompts?: PromptStore;
+  /** Puts a prompt into the Mac's focused input box. Defaults to a fake that touches nothing. */
+  paster?: PromptPaster;
 };
 
 /** iPad routes that work before pairing. Hooks have their own bearer token. */
@@ -62,6 +67,8 @@ export function createApp(options: AppOptions = {}) {
   if (options.sweepMs !== 0) setInterval(() => claudeHooks.sweep(), options.sweepMs ?? 60_000).unref?.();
   const authorized = (header: string | undefined) => !options.mcpToken || header === `Bearer ${options.mcpToken}`;
   const pairing = options.pairing ?? new Pairing(undefined);
+  const prompts = options.prompts ?? new PromptStore(':memory:', now);
+  const paster = options.paster ?? new FakePromptPaster();
   const app = new Hono();
 
   // Every iPad route needs the pairing cookie once a pairing code is set.
@@ -174,6 +181,43 @@ export function createApp(options: AppOptions = {}) {
         : { status: 'error', error: card.lines.join(' / '), durationMs: result.durationMs },
     );
     return c.json(result, status);
+  });
+
+  // Prompt library: saved prompts the iPad pastes into the AI's input box on the Mac.
+  const promptId = (raw: string) => (/^\d+$/.test(raw) ? Number(raw) : NaN);
+  app.get('/api/prompts', (c) => c.json({ prompts: prompts.list() }));
+  app.post('/api/prompts', async (c) => {
+    const input = parsePromptInput(await c.req.json().catch(() => null));
+    if (!input.ok) return c.json({ error: 'bad_prompt', message: input.error }, 400);
+    return c.json({ prompt: prompts.add(input) }, 201);
+  });
+  app.put('/api/prompts/:id', async (c) => {
+    const input = parsePromptInput(await c.req.json().catch(() => null));
+    if (!input.ok) return c.json({ error: 'bad_prompt', message: input.error }, 400);
+    const prompt = prompts.update(promptId(c.req.param('id')), input);
+    return prompt ? c.json({ prompt }) : c.json({ error: 'not_found' }, 404);
+  });
+  app.delete('/api/prompts/:id', (c) =>
+    prompts.remove(promptId(c.req.param('id'))) ? c.json({ ok: true }) : c.json({ error: 'not_found' }, 404),
+  );
+  // Pastes a saved prompt on the Mac (clipboard + ⌘V), with Enter when `submit` is true. Only stored prompts:
+  // the iPad names one by id and never sends text of its own here.
+  app.post('/api/prompts/:id/paste', async (c) => {
+    const prompt = prompts.get(promptId(c.req.param('id')));
+    if (!prompt) return c.json({ error: 'not_found' }, 404);
+    const { submit } = (await c.req.json().catch(() => ({}))) as { submit?: unknown };
+    const started = Date.now();
+    const logged = events.add({ agent: 'panel', tool: 'prompt.paste', input: `프롬프트: ${prompt.title}${submit === true ? ' (보내기)' : ''}` });
+    try {
+      const result = await paster.paste(prompt.body, submit === true);
+      const updated = result.real ? prompts.used(prompt.id)! : prompt;
+      events.update(logged.id, { status: result.note ? 'warn' : 'ok', result: result.note ?? 'Mac에 붙여넣음', durationMs: Date.now() - started });
+      return c.json({ prompt: updated, ...result });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      events.update(logged.id, { status: 'error', error: message, durationMs: Date.now() - started });
+      return c.json({ error: 'paste_failed', message }, 502);
+    }
   });
 
   // Allow / reject from the iPad for anything waiting for approval.

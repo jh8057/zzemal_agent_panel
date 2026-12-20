@@ -45,6 +45,9 @@ export class MacInputReceiver implements InputReceiver {
   private last: Pointer = { x: 0, y: 0, width: 1440, height: 900 };
   private state: ReceiverStatus = { real: true, note: '처음 입력 때 Mac 도우미를 준비해요' };
   private listeners = new Set<() => void>();
+  /** Whether the running helper has reported its Accessibility permission yet, and who waits for that. */
+  private reported = false;
+  private reportWaiters = new Set<() => void>();
 
   constructor(
     private readonly start: StartHelper = startSwiftHelper,
@@ -101,6 +104,29 @@ export class MacInputReceiver implements InputReceiver {
     return this.starting;
   }
 
+  /**
+   * Starts the helper if needed and waits (up to `timeoutMs`) until it has said whether it may post input,
+   * so `status()` is the helper's own answer and not the moment between start and its first report.
+   */
+  async ready(timeoutMs = 3000): Promise<void> {
+    await this.ensure();
+    if (!this.child || this.reported) return;
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this.reportWaiters.delete(done);
+        resolve();
+      };
+      const timer = setTimeout(done, timeoutMs);
+      this.reportWaiters.add(done);
+    });
+  }
+
+  private report() {
+    this.reported = true;
+    for (const w of [...this.reportWaiters]) w();
+  }
+
   close() {
     this.child?.kill();
     this.child = null;
@@ -108,12 +134,14 @@ export class MacInputReceiver implements InputReceiver {
 
   private attach(child: ChildProcessWithoutNullStreams) {
     this.child = child;
+    this.reported = false;
     this.setState({ real: true });
     child.stdin.on('error', () => {});
     // A binary that cannot run (e.g. lost its execute bit) emits 'error'; without a listener it would stop the server.
     child.on('error', (err) => {
       if (this.child !== child) return;
       this.child = null;
+      this.report();
       this.setState({ real: true, note: `Mac 도우미를 실행하지 못했어요: ${err.message}. 다음 입력 때 다시 시도해요` });
     });
     createInterface({ input: child.stdout }).on('line', (line) => {
@@ -134,11 +162,13 @@ export class MacInputReceiver implements InputReceiver {
             ? { real: true }
             : { real: true, note: 'Mac의 손쉬운 사용 권한이 필요해요: 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 허용한 뒤 서버를 다시 시작하세요' },
         );
+        this.report();
       }
     });
     child.on('exit', (code) => {
       if (this.child !== child) return;
       this.child = null;
+      this.report();
       this.setState({ real: true, note: `Mac 도우미가 멈췄어요 (code ${code}). 다음 입력 때 다시 시작해요` });
     });
   }

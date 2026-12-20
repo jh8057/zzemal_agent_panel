@@ -16,6 +16,7 @@ import { EventStore } from './events.js';
 import { loadSessionSecret, Pairing } from './pairing.js';
 import { chooseMacExecutor, MAC_CALL_TIMEOUT_MS, RealMacExecutor } from './macActions.js';
 import { startFakeEvents } from './fakeEvents.js';
+import { choosePromptPaster, PromptStore } from './prompts.js';
 
 loadRootEnv(); // repo-root .env (git-ignored); shell variables still win
 
@@ -69,7 +70,19 @@ console.log(`Mac quick actions: ${macExecutor instanceof RealMacExecutor ? 'real
 // MCP servers for the buttons (connected on first use).
 const mcp = new McpHub(panel.servers, { macExecutor, callTimeoutMs: MAC_CALL_TIMEOUT_MS });
 
-const app = createApp({ webRoot, panel, events, mcp, mcpToken, study, pairing });
+// Trackpad tab: the iPad as mouse and keyboard. Real on macOS once pairing is on, otherwise a virtual pointer only.
+const receiver = chooseInputReceiver({ platform: process.platform, demo, paired: pairing.enabled, setting: process.env.TRACKPAD });
+console.log(`Trackpad: ${receiver instanceof MacInputReceiver ? 'real (Swift helper, needs Accessibility permission)' : 'fake'}`);
+
+// Prompt library (same SQLite file). Pasting on the Mac uses the trackpad helper, so it is real exactly when the trackpad is.
+const prompts = new PromptStore(dbPath);
+const paster = choosePromptPaster(
+  receiver,
+  { platform: process.platform, demo, paired: pairing.enabled, setting: process.env.TRACKPAD },
+  (r): r is MacInputReceiver => r instanceof MacInputReceiver,
+);
+
+const app = createApp({ webRoot, panel, events, mcp, mcpToken, study, pairing, prompts, paster });
 
 // Close MCP connections (and stop stdio server processes) on shutdown.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
@@ -83,7 +96,4 @@ const server = serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, (info) => 
   console.log(`Panel server on http://localhost:${info.port}${webRoot ? '' : ' (API only: build apps/web to serve the UI)'}`);
 });
 
-// Trackpad tab: the iPad as mouse and keyboard. Real on macOS once pairing is on, otherwise a virtual pointer only.
-const receiver = chooseInputReceiver({ platform: process.platform, demo, paired: pairing.enabled, setting: process.env.TRACKPAD });
-console.log(`Trackpad: ${receiver instanceof MacInputReceiver ? 'real (Swift helper, needs Accessibility permission)' : 'fake'}`);
 attachTrackpad(server as unknown as Server, receiver, { authorize: (req) => pairing.allows(req.headers.cookie) });
