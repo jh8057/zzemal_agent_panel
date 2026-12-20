@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 /** Continuous study after which the timer card suggests a break. */
 export const BREAK_AFTER_MS = 50 * 60_000;
@@ -15,8 +15,6 @@ export function useBreakNudge(segmentMs: number, running: boolean): { minutes: n
     if (level === 0) setDismissed(0);
   }, [level]);
 
-  return {
-    minutes: level > dismissed ? level * (BREAK_AFTER_MS / 60_000) : null,
-    dismiss: () => setDismissed(level),
-  };
+  const dismiss = useCallback(() => setDismissed(level), [level]);
+  return { minutes: level > dismissed ? level * (BREAK_AFTER_MS / 60_000) : null, dismiss };
 }

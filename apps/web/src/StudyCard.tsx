@@ -2,7 +2,6 @@ import type { CSSProperties } from 'react';
 import type { LiveStudy } from './useStudy';
 import { clock, duration, goalLabel } from './useStudy';
 import { TenMinuteBlocks, useTenMinuteMark } from './TenMinutes';
-import { useBreakNudge } from './BreakNudge';
 
 const STATE_LABEL = { idle: '대기', running: '순공 중', paused: '일시정지' } as const;
 
@@ -54,7 +53,6 @@ function StudyGoal({ study }: { study: LiveStudy }) {
 /** Start/pause/stop for the 순공 timer, with the current run and today's total. */
 export function StudyCard({ study }: { study: LiveStudy | null }) {
   const mark = useTenMinuteMark(study ? study.runMs : null, study?.state === 'running');
-  const nudge = useBreakNudge(study?.segmentMs ?? 0, study?.state === 'running');
   if (!study) return null;
   const { state, busy } = study;
   return (
@@ -95,15 +93,15 @@ export function StudyCard({ study }: { study: LiveStudy | null }) {
           )}
         </div>
       )}
-      {nudge.minutes !== null && (
+      {study.breakNudge !== null && (
         <div className="break-nudge" role="region" aria-label="쉬는 시간 알림">
           <p>
-            <strong>{nudge.minutes}분</strong> 쉬지 않고 공부했어요. 5~10분 쉬고 오면 더 오래 갈 수 있어요.
+            <strong>{study.breakNudge}분</strong> 쉬지 않고 공부했어요. 5~10분 쉬고 오면 더 오래 갈 수 있어요.
           </p>
           <button className="break-pause" disabled={study.busy} onClick={() => void study.act('pause')}>
             쉬기
           </button>
-          <button className="break-dismiss" onClick={nudge.dismiss}>
+          <button className="break-dismiss" onClick={study.dismissBreak}>
             계속할게요
           </button>
         </div>

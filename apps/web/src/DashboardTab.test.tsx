@@ -21,6 +21,8 @@ describe('DashboardTab', () => {
       busy: false,
       error: null,
       act: async () => {},
+      breakNudge: null,
+      dismissBreak: () => {},
       setGoal: async () => {},
     };
     render(<DashboardTab study={study} />);
