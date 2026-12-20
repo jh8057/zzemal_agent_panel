@@ -60,6 +60,18 @@ describe('workLog', () => {
     );
   });
 
+  it('counts a session across midnight once in the range total, and on both days', () => {
+    const now = at(18, 12);
+    const events = new EventStore(':memory:', () => now);
+    const study = new StudyStore(':memory:', () => now);
+    study.recordSession({ id: 'late', agent: 'claude-code', title: '밤샘 정리', started: at(16, 23, 30), ended: at(17, 0, 30) });
+    const log = workLog(study, events, at(16, 0), at(17, 0), now);
+    expect(log).toMatchObject({ aiMs: 60 * MIN, sessions: 1, declared: 1, aiDays: 2 });
+    expect(log.markdown).toContain('- AI 세션 1시간 0분 · 1회 · 2일');
+    expect(log.markdown).toContain('## 2026-12-16 (수) · AI 30분 · 1회');
+    expect(log.markdown).toContain('## 2026-12-17 (목) · AI 30분 · 1회');
+  });
+
   it('says so when the range has no AI work', () => {
     const now = at(18, 12);
     const log = workLog(new StudyStore(':memory:'), new EventStore(':memory:'), at(1, 0), at(7, 0), now);
