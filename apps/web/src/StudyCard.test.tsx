@@ -1,4 +1,4 @@
-import { render, renderHook, screen, waitFor } from '@testing-library/react';
+import { render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -141,23 +141,41 @@ describe('study mate', () => {
     }));
     render(<Harness />);
     const card = await screen.findByRole('region', { name: '순공 타이머' });
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(within(card).queryByRole('progressbar')).not.toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: '하루 목표' }), '60');
-    const bar = await screen.findByRole('progressbar', { name: '오늘 목표' });
+    const bar = await within(card).findByRole('progressbar', { name: '오늘 목표' });
     expect(bar).toHaveAttribute('aria-valuenow', '75');
     expect(card).toHaveTextContent('목표 1시간 · 75% · 남은 15분');
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: '하루 목표' }), '');
-    await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryAllByRole('progressbar')).toHaveLength(0));
     expect(puts).toEqual([60, null]);
   });
 
   it('says 달성 once today reaches the goal', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ ...idle, todayMs: 130 * 60_000, goalMs: 120 * 60_000 })));
     render(<Harness />);
-    expect(await screen.findByRole('progressbar', { name: '오늘 목표' })).toHaveAttribute('aria-valuenow', '100');
-    expect(screen.getByRole('region', { name: '순공 타이머' })).toHaveTextContent('목표 2시간 달성');
+    const card = await screen.findByRole('region', { name: '순공 타이머' });
+    expect(within(card).getByRole('progressbar', { name: '오늘 목표' })).toHaveAttribute('aria-valuenow', '100');
+    expect(card).toHaveTextContent('목표 2시간 달성');
+    expect(screen.getByRole('region', { name: '스터디 메이트' })).toHaveTextContent('목표 2시간 달성');
+  });
+
+  it('shows goal progress on the dashboard strip only when a goal is set', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ ...idle, todayMs: 90 * 60_000, goalMs: 120 * 60_000 })));
+    render(<Harness />);
+    const strip = await screen.findByRole('region', { name: '스터디 메이트' });
+    expect(within(strip).getByRole('progressbar', { name: '오늘 목표' })).toHaveAttribute('aria-valuenow', '75');
+    expect(strip).toHaveTextContent('목표 2시간 · 75%');
+  });
+
+  it('leaves the goal off the dashboard strip when none is set', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(idle)));
+    render(<Harness />);
+    const strip = await screen.findByRole('region', { name: '스터디 메이트' });
+    expect(within(strip).queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(strip).not.toHaveTextContent('목표');
   });
 
   it('shows an error when the timer cannot load', async () => {

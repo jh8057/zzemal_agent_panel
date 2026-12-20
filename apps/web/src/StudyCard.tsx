@@ -123,6 +123,7 @@ export function StudyStrip({ study }: { study: LiveStudy | null }) {
         <span className="strip-label">{study.state === 'running' ? '순공 중' : '오늘 순공'}</span>
         <strong>{study.state === 'running' ? clock(study.runMs) : duration(study.todayMs)}</strong>
         {study.state === 'running' && <span className="strip-sub">오늘 {duration(study.todayMs)}</span>}
+        {study.goalMs ? <StripGoal todayMs={study.todayMs} goalMs={study.goalMs} /> : null}
       </div>
       <div className="strip-stat">
         <span className="strip-label">AI 세션</span>
@@ -143,5 +144,25 @@ export function StudyStrip({ study }: { study: LiveStudy | null }) {
         })}
       </ol>
     </section>
+  );
+}
+
+/** Dashboard: today's progress toward the daily goal, as a thin bar and a short line. */
+function StripGoal({ todayMs, goalMs }: { todayMs: number; goalMs: number }) {
+  const pct = Math.min(100, Math.floor((todayMs / goalMs) * 100));
+  const done = todayMs >= goalMs;
+  return (
+    <span className={`strip-goal${done ? ' done' : ''}`}>
+      <span
+        className="goal-bar"
+        role="progressbar"
+        aria-label="오늘 목표"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        style={{ '--pct': `${pct}%` } as CSSProperties}
+      />
+      <span className="strip-sub">{done ? `목표 ${goalLabel(goalMs)} 달성` : `목표 ${goalLabel(goalMs)} · ${pct}%`}</span>
+    </span>
   );
 }

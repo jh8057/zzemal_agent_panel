@@ -30,7 +30,7 @@ Screenshots come from `node scripts/screenshots.mjs` against a running demo (nee
 - **Prompts tab (프롬프트)**: a library of prompts you use often. One tap pastes one into the AI's input box on the Mac (Claude Code, a chat window), or pastes and sends it.
 - **Trackpad tab**: the iPad as a mouse and keyboard for the Mac.
 - **History tab (기록)**: a month calendar shaded by 순공, the study streak, and each day's runs and AI sessions.
-- **Dashboard tab**: clock, today's 순공 and AI session time, and the last 7 days. The iPad falls back to this tab when nobody touches it.
+- **Dashboard tab**: clock, today's 순공 and AI session time (with progress toward the daily goal when one is set), and the last 7 days. The iPad falls back to this tab when nobody touches it.
 
 ## Architecture
 

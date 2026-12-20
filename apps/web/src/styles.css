@@ -1361,3 +1361,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-width: 1100px) {
   .tab { padding: 0 16px; gap: 8px; font-size: 16px; }
 }
+
+/* ───────── dashboard goal ───────── */
+.strip-goal { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.strip-goal .goal-bar { width: 120px; height: 6px; }
+.strip-goal.done .strip-sub { color: var(--lime); }
