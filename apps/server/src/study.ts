@@ -109,6 +109,13 @@ export class StudyStore {
     return this.sessionRow(Number(lastInsertRowid))!;
   }
 
+  /** Adds a finished AI session with its own times, e.g. for the demo's past days. */
+  recordSession(s: { id: string; agent: string; title: string; started: Date; ended: Date; summary?: string }) {
+    this.db
+      .prepare('INSERT INTO ai_sessions (id, agent, title, started, ended, summary) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(s.id, s.agent, s.title, s.started.toISOString(), s.ended.toISOString(), s.summary ?? null);
+  }
+
   /** Ends the open session with this id. Undefined when none is open. */
   endSession(id: string, summary?: string): AiSession | undefined {
     const open = this.openSession(id);
