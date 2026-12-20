@@ -29,9 +29,18 @@ for (const [label, file] of [
   ['활동', 'activity.jpg'],
   ['트랙패드', 'trackpad.jpg'],
   ['대시보드', 'dashboard.jpg'],
+  ['기록', 'history.jpg'],
 ]) {
   await page.getByText(label, { exact: true }).click();
   await page.waitForTimeout(1500);
+  if (file === 'history.jpg') {
+    // Open yesterday, which the demo fills with a declared AI session (title and summary).
+    const y = new Date(Date.now() - 86_400_000);
+    if (y.getMonth() === new Date().getMonth()) {
+      await page.getByRole('gridcell', { name: new RegExp(`^${y.getDate()}일`) }).click();
+      await page.waitForTimeout(800);
+    }
+  }
   await page.screenshot({ path: new URL(file, out).pathname, type: 'jpeg', quality: 82 });
   console.log(`docs/screenshots/${file}`);
 }
