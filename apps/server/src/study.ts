@@ -264,6 +264,8 @@ export function aiTime(
   now: Date,
   gapMs = AI_GAP_MS,
   declared: AiSession[] = [],
+  /** End of the window to count (default: one day after `dayStart`), for totals over a range. */
+  windowEnd?: Date,
 ): { todayMs: number; sessions: number; open: number } {
   const groups = new Map<string, { start: number; end: number }[]>();
   // Sessions an agent declared over MCP count from start to end (or now, up to AI_SESSION_MAX_MS), merged with
@@ -288,7 +290,7 @@ export function aiTime(
   let todayMs = 0;
   let sessions = 0;
   const from = dayStart.getTime();
-  const to = Math.min(from + DAY, now.getTime());
+  const to = Math.min(windowEnd ? windowEnd.getTime() : from + DAY, now.getTime());
   for (const list of groups.values()) {
     list.sort((a, b) => a.start - b.start);
     let cur: { start: number; end: number } | null = null;
