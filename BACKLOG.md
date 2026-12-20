@@ -32,6 +32,9 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R11. (PR #25) Daily 순공 goal (owner asked for more PRs, 2026-12-20): pick a goal on the timer card, see progress and 달성, ✓ on 기록 calendar days that reached it; `PUT /api/study/goal`; goal in `study_status` / `study_report`.
 - [x] R12. (PR #26, stacked on #25) AI work log export (owner's pick on the next-feature card): a month's AI sessions as Markdown from the 기록 tab (copy or .md), `GET /api/study/worklog`, `work_log` MCP tool.
 - [x] R13. (PR #27, stacked on #26) Break nudge: after 50 minutes without a pause, the timer card suggests a break (쉬기 pauses, 계속할게요 hides until the next 50).
+- [x] R14. (PR #28, stacked on #27) Small (nightly run 2026-12-21): the Dashboard strip shows today's progress toward the daily goal.
+- [x] R15. (PR #29, stacked on #28) Small: `study_goal` MCP tool so agents can set or clear the daily goal (card on the iPad, activity row, timer reloads).
+- [x] R16. (PR #30, stacked on #29) Cleanup: one server `format.ts` (`duration`, `goalLabel`, `hm`) instead of copies; goal lines read "2시간" like the iPad.
 
 ## Phase 2 (needs the Mac mini)
 

@@ -51,3 +51,9 @@
 - Backlog R11 (PR #25, evening run on the owner's ask): daily 순공 goal in `study_settings`; timer card progress bar and picker; 기록 calendar ✓ and "목표 N시간 달성 N일" (judged by the goal as set now); goal in MCP status and report; demo sets 2 hours. Open: nothing.
 - Backlog R12 (PR #26, stacked on #25, base main so it cannot merge into the #25 branch): AI work log as Markdown (`workLog`, `GET /api/study/worklog`, `work_log` MCP tool); 기록 tab panel with 복사 (selects the text when there is no clipboard API over plain http) and .md download. Open: nothing.
 - Backlog R13 (PR #27, stacked on #26, base main): break nudge at 50 minutes without a pause (`segmentMs` in the summary). Open: the 50 minutes are fixed; make it a setting if the owner wants.
+
+## 2026-12-21
+
+- R14 (PR #28, stacked on #27, nightly run): goal bar and "목표 N시간 · N%" on the Dashboard strip. Open: nothing.
+- R15 (PR #29, stacked on #28): `study_goal` MCP tool with card and activity row. Open: nothing.
+- R16 (PR #30, stacked on #29): shared server `format.ts`; goal text "2시간" instead of "2시간 0분". Open: six stacked PRs (#25 to #30) wait for review; merge them in order.
