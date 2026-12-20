@@ -1,21 +1,9 @@
 import type { EventStore } from './events.js';
+import { duration, hm } from './format.js';
 import { addDays, dateKey, startOfDay, type StudyStore } from './study.js';
 import { MAX_HISTORY_DAYS, parseDate, studyHistory, type HistoryDay } from './studyHistory.js';
 
-const MIN = 60_000;
-const two = (n: number) => String(n).padStart(2, '0');
-const hm = (iso: string) => {
-  const d = new Date(iso);
-  return `${two(d.getHours())}:${two(d.getMinutes())}`;
-};
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-
-/** "2시간 5분" / "12분" / "0분". */
-function duration(ms: number) {
-  const m = Math.floor(ms / MIN);
-  const h = Math.floor(m / 60);
-  return h ? `${h}시간 ${m % 60}분` : `${m}분`;
-}
 
 /** Keeps agent-written text on one Markdown line and stops it from opening headings, lists or links. */
 function oneLine(s: string) {

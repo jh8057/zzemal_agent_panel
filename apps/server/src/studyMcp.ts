@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { CardBus } from './cards.js';
 import type { EventStore } from './events.js';
+import { duration, goalLabel } from './format.js';
 import { GOAL_MAX_MINUTES, GOAL_MIN_MINUTES, type StudyStore, type StudySummary } from './study.js';
 import { lastDays, parseRange, workLog } from './workLog.js';
 
@@ -17,12 +18,6 @@ export type StudyToolDeps = {
 
 const MIN = 60_000;
 
-/** "2시간 5분" / "12분" / "0분". */
-export function duration(ms: number) {
-  const m = Math.floor(ms / MIN);
-  const h = Math.floor(m / 60);
-  return h ? `${h}시간 ${m % 60}분` : `${m}분`;
-}
 
 const STATE = { idle: '쉬는 중', running: '순공 중', paused: '일시정지' } as const;
 
@@ -58,7 +53,7 @@ export function studyReport(s: StudySummary): StudyReport {
   ];
   if (s.goalMs) {
     const pct = Math.floor((s.todayMs / s.goalMs) * 100);
-    lines.splice(2, 0, `오늘 목표 ${duration(s.goalMs)} · ${s.todayMs >= s.goalMs ? '달성' : `${pct}% (남은 ${duration(s.goalMs - s.todayMs)})`}`);
+    lines.splice(2, 0, `오늘 목표 ${goalLabel(s.goalMs)} · ${s.todayMs >= s.goalMs ? '달성' : `${pct}% (남은 ${duration(s.goalMs - s.todayMs)})`}`);
   }
   return {
     state: s.state,
@@ -93,7 +88,7 @@ const status = (s: StudySummary) => ({
   goalMinutes: s.goalMs === null ? null : Math.floor(s.goalMs / MIN),
 });
 const statusText = (s: StudySummary) =>
-  `${STATE[s.state]} · 이번 회차 ${duration(s.runMs)} · 오늘 순공 ${duration(s.todayMs)} · 오늘 AI 세션 ${duration(s.ai.todayMs)} (${s.ai.sessions}회)${s.goalMs ? ` · 오늘 목표 ${duration(s.goalMs)}` : ''}`;
+  `${STATE[s.state]} · 이번 회차 ${duration(s.runMs)} · 오늘 순공 ${duration(s.todayMs)} · 오늘 AI 세션 ${duration(s.ai.todayMs)} (${s.ai.sessions}회)${s.goalMs ? ` · 오늘 목표 ${goalLabel(s.goalMs)}` : ''}`;
 
 /**
  * 순공 timer tools on the panel MCP server, so an agent (Claude Code) can read and drive the timer.
@@ -177,7 +172,7 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
     async ({ minutes, agent }) => {
       study.setGoal(minutes);
       const s = summary();
-      const title = minutes === null ? `${agent}: 하루 목표 지움` : `${agent}: 하루 목표 ${duration(minutes * MIN)}`;
+      const title = minutes === null ? `${agent}: 하루 목표 지움` : `${agent}: 하루 목표 ${goalLabel(minutes * MIN)}`;
       const lines = [`오늘 순공 ${duration(s.todayMs)}${s.goalMs ? ` · ${Math.min(100, Math.floor((s.todayMs / s.goalMs) * 100))}%` : ''}`];
       cards.show({ agent, level: 'info', title, lines });
       events.add({ agent, tool: 'study_goal', input: title, status: 'ok', result: statusText(s) });
@@ -224,7 +219,7 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
       if (!s) return { content: [{ type: 'text', text: `No open AI session "${session}".` }], isError: true };
       const minutes = Math.floor((Date.parse(s.ended!) - Date.parse(s.started)) / MIN);
       cards.show({ agent, level: 'ok', title: `${agent}: AI 세션 끝 (${duration(minutes * MIN)})`, lines: [s.title, ...(done ? [done] : [])] });
-      events.add({ agent, tool: 'session_end', input: s.title, status: 'ok', session: s.id, result: done ?? `AI 세션 ${minutes}분` });
+      events.add({ agent, tool: 'session_end', input: s.title, status: 'ok', session: s.id, result: done ?? `AI 세션 ${duration(minutes * MIN)}` });
       return { content: [{ type: 'text', text: `AI session ${s.id} ended after ${minutes} min.` }], structuredContent: { id: s.id, minutes } };
     },
   );

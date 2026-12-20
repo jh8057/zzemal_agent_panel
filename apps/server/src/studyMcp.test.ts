@@ -73,7 +73,7 @@ describe('study tools on the panel MCP server', () => {
     const set = await agent.callTool({ name: 'study_goal', arguments: { minutes: 120, agent: 'claude' } });
     expect(set.structuredContent).toMatchObject({ goalMinutes: 120, todayMinutes: 30 });
     expect((await (await app.request('/api/study')).json()).goalMs).toBe(120 * MIN);
-    expect(shown[0]).toEqual({ title: 'claude: 하루 목표 2시간 0분', lines: ['오늘 순공 30분 · 25%'] });
+    expect(shown[0]).toEqual({ title: 'claude: 하루 목표 2시간', lines: ['오늘 순공 30분 · 25%'] });
     expect(events.list()[0]).toMatchObject({ tool: 'study_goal', agent: 'claude' });
 
     // Out of range is refused by the schema and changes nothing.
@@ -142,8 +142,8 @@ describe('studyReport with a daily goal', () => {
   it('shows progress toward the goal, then 달성', () => {
     const r = studyReport(base);
     expect(r.goalMinutes).toBe(120);
-    expect(r.lines[2]).toBe('오늘 목표 2시간 0분 · 75% (남은 30분)');
-    expect(studyReport({ ...base, todayMs: 125 * 60_000 }).lines[2]).toBe('오늘 목표 2시간 0분 · 달성');
+    expect(r.lines[2]).toBe('오늘 목표 2시간 · 75% (남은 30분)');
+    expect(studyReport({ ...base, todayMs: 125 * 60_000 }).lines[2]).toBe('오늘 목표 2시간 · 달성');
   });
 });
 
