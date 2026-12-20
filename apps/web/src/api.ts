@@ -99,3 +99,20 @@ export async function pair(code: string): Promise<void> {
   if (res.status === 429) throw new Error('여러 번 틀려서 1분 동안 잠겼어요');
   throw new Error(`연결하지 못했어요 (${res.status})`);
 }
+
+export type HistorySession = { id: string; agent: string; title: string; started: string; ended: string | null; summary: string | null };
+export type HistoryDay = {
+  date: string;
+  ms: number;
+  runs: { start: string; end: string; ms: number }[];
+  ai: { ms: number; sessions: number; declared: HistorySession[] };
+};
+export type StudyHistory = { from: string; to: string; days: HistoryDay[]; streak: { current: number; longest: number } };
+
+/** Per-day 순공 and AI time, `from` and `to` as YYYY-MM-DD (inclusive). */
+export async function fetchHistory(from: string, to: string): Promise<StudyHistory> {
+  const res = await fetch(`/api/study/history?from=${from}&to=${to}`);
+  const body = (await res.json().catch(() => null)) as StudyHistory | null;
+  if (!res.ok || !Array.isArray(body?.days) || !body?.streak) throw new Error(`공부 기록을 못 불러왔어요 (${res.status})`);
+  return body;
+}

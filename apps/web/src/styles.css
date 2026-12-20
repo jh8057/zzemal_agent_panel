@@ -220,6 +220,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   backdrop-filter: blur(24px) saturate(1.4);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 240, 0.06);
   z-index: 20;
+  max-width: calc(100vw - 24px);
 }
 
 .tab {
@@ -228,9 +229,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   align-items: center;
   gap: 10px;
   min-height: 60px;
-  padding: 0 28px;
+  padding: 0 24px;
   border: 0;
   border-radius: 999px;
+  white-space: nowrap;
   background: transparent;
   color: var(--muted);
   font-size: 18px;
@@ -1042,3 +1044,75 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .pair-button:disabled { opacity: 0.5; }
 .pair-error { margin: 0; color: var(--coral); }
+
+/* ───────── History (공부 기록) ───────── */
+.history { display: flex; flex-direction: column; gap: 18px; }
+.history-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.month-nav { display: flex; align-items: center; gap: 12px; }
+.month-nav h2 { margin: 0; font-size: 24px; font-weight: 600; min-width: 150px; text-align: center; }
+.month-nav button {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--glass-2);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 24px;
+  cursor: pointer;
+}
+.history-stats { display: flex; gap: 28px; margin: 0; }
+.history-stats div { display: flex; flex-direction: column; gap: 2px; }
+.history-stats dt { font-size: 13px; color: var(--muted); }
+.history-stats dd { margin: 0; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.history-stats small { font-size: 13px; font-weight: 400; color: var(--faint); }
+.history-body { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.cal-weekday { text-align: center; font-size: 12px; color: var(--faint); padding-bottom: 2px; }
+.cal-day {
+  position: relative;
+  aspect-ratio: 1 / 0.82;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+.cal-num { font-size: 14px; font-variant-numeric: tabular-nums; }
+.cal-ms { font-size: 11px; color: var(--text); font-variant-numeric: tabular-nums; }
+.cal-ai { position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--sage); }
+.cal-day.lv-1 { background: rgba(212, 250, 76, 0.08); }
+.cal-day.lv-2 { background: rgba(212, 250, 76, 0.18); }
+.cal-day.lv-3 { background: rgba(212, 250, 76, 0.32); }
+.cal-day.lv-4 { background: rgba(212, 250, 76, 0.5); }
+.cal-day.lv-4 .cal-num, .cal-day.lv-4 .cal-ms { color: #11130c; }
+.cal-day.today { box-shadow: inset 0 0 0 1px var(--lime); }
+.cal-day.selected { box-shadow: inset 0 0 0 2px var(--text); }
+.day-detail {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--glass);
+  min-height: 200px;
+}
+.day-detail h3 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
+.day-total { margin: 0 0 14px; color: var(--muted); }
+.day-total strong { color: var(--text); font-weight: 600; }
+.day-empty { margin: 0; color: var(--faint); }
+.day-runs, .day-sessions { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.day-runs li { display: flex; justify-content: space-between; padding: 8px 12px; border-radius: var(--r-sm); background: var(--glass-2); font-variant-numeric: tabular-nums; }
+.run-time { font-family: var(--mono); font-size: 14px; }
+.run-len { color: var(--lime); font-weight: 600; }
+.day-sessions li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-left: 3px solid var(--sage); border-radius: var(--r-sm); background: var(--sage-dim); }
+.session-title { font-weight: 600; }
+.session-meta { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.session-summary { font-size: 14px; color: var(--text-2); }
+@media (max-width: 900px) { .history-body { grid-template-columns: 1fr; } }

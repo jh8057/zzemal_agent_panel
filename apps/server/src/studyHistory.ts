@@ -1,0 +1,109 @@
+import type { EventStore } from './events.js';
+import { addDays, AI_LOOKBACK_MS, AI_SESSION_MAX_MS, aiTime, dateKey, overlap, startOfDay, type AiSession, type StudyStore } from './study.js';
+
+export type HistoryRun = { start: string; end: string; ms: number };
+export type HistorySession = { id: string; agent: string; title: string; started: string; ended: string | null; summary: string | null };
+export type HistoryDay = {
+  date: string;
+  /** 순공 that day (runs clipped to the day). */
+  ms: number;
+  runs: HistoryRun[];
+  ai: { ms: number; sessions: number; declared: HistorySession[] };
+};
+export type StudyHistory = {
+  from: string;
+  to: string;
+  days: HistoryDay[];
+  /** Days in a row with any 순공: `current` ends today (or yesterday when today has none yet). */
+  streak: { current: number; longest: number };
+};
+
+/** Longest range one request may ask for. */
+export const MAX_HISTORY_DAYS = 62;
+
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Parses YYYY-MM-DD as a local date, or undefined. */
+export function parseDate(s: string | undefined): Date | undefined {
+  const m = s ? DATE.exec(s) : null;
+  if (!m) return undefined;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return dateKey(d) === s ? d : undefined;
+}
+
+/**
+ * 순공 and AI time per day from `from` to `to` (both inclusive, local days), for the history tab,
+ * with the study streak worked out over all history.
+ */
+export function studyHistory(study: StudyStore, events: EventStore, from: Date, to: Date, now: Date): StudyHistory {
+  const start = startOfDay(from);
+  const end = addDays(startOfDay(to), 1);
+  const segments = study.segments(start, end);
+  const activity = events.since(new Date(start.getTime() - AI_LOOKBACK_MS).toISOString());
+  const declared = study.sessionsSince(new Date(start.getTime() - AI_LOOKBACK_MS).toISOString());
+
+  const days: HistoryDay[] = [];
+  for (let day = start; day < end; day = addDays(day, 1)) {
+    const next = addDays(day, 1);
+    const a = day.getTime();
+    const b = Math.min(next.getTime(), now.getTime());
+    const runs = new Map<number, { start: number; end: number; ms: number }>();
+    for (const s of segments) {
+      const ms = overlap(s.start, s.end, a, b);
+      if (ms <= 0) continue;
+      const r = runs.get(s.run);
+      const clipped = { start: Math.max(s.start, a), end: Math.min(s.end, b) };
+      if (r) {
+        r.end = Math.max(r.end, clipped.end);
+        r.ms += ms;
+      } else runs.set(s.run, { ...clipped, ms });
+    }
+    const dayRuns = [...runs.values()].sort((x, y) => x.start - y.start);
+    // An open session counts until now, at most AI_SESSION_MAX_MS after it started (as in aiTime).
+    const effectiveEnd = (d: AiSession) =>
+      d.ended === null ? Math.min(now.getTime(), Date.parse(d.started) + AI_SESSION_MAX_MS) : Date.parse(d.ended);
+    const inDay = (d: AiSession) => Date.parse(d.started) < b && effectiveEnd(d) > a;
+    const sessionsToday = a < now.getTime() ? declared.filter(inDay) : [];
+    const ai = a < now.getTime() ? aiTime(activity, day, new Date(b), undefined, sessionsToday) : { todayMs: 0, sessions: 0 };
+    days.push({
+      date: dateKey(day),
+      ms: dayRuns.reduce((sum, r) => sum + r.ms, 0),
+      runs: dayRuns.map((r) => ({ start: new Date(r.start).toISOString(), end: new Date(r.end).toISOString(), ms: r.ms })),
+      ai: {
+        ms: ai.todayMs,
+        sessions: ai.sessions,
+        declared: sessionsToday.map(({ id, agent, title, started, ended, summary }) => ({ id, agent, title, started, ended, summary })),
+      },
+    });
+  }
+  return { from: dateKey(start), to: dateKey(addDays(end, -1)), days, streak: streak(study, now) };
+}
+
+/** Current and longest run of consecutive days with any 순공, over all history. */
+export function streak(study: StudyStore, now: Date): { current: number; longest: number } {
+  const studied = new Set<string>();
+  for (const s of study.segments()) {
+    // A segment can cross midnight: mark every day it touches.
+    for (let d = startOfDay(new Date(s.start)); d.getTime() < s.end; d = addDays(d, 1)) {
+      if (overlap(s.start, s.end, d.getTime(), addDays(d, 1).getTime()) > 0) studied.add(dateKey(d));
+    }
+  }
+  const days = [...studied].sort();
+  let longest = 0;
+  let run = 0;
+  let prev: Date | undefined;
+  for (const key of days) {
+    const d = parseDate(key)!;
+    run = prev && dateKey(addDays(prev, 1)) === key ? run + 1 : 1;
+    longest = Math.max(longest, run);
+    prev = d;
+  }
+  let current = 0;
+  let d = startOfDay(now);
+  if (!studied.has(dateKey(d))) d = addDays(d, -1);
+  while (studied.has(dateKey(d))) {
+    current++;
+    d = addDays(d, -1);
+  }
+  return { current, longest };
+}
