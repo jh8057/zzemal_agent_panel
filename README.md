@@ -18,6 +18,8 @@ Demo mode uses a fresh database in a temp folder (nothing is written to `data/`)
 | ![Panel tab: 순공 timer and buttons](docs/screenshots/panel.jpg) | ![Activity tab: live sessions](docs/screenshots/activity.jpg) |
 | **Trackpad** | **Dashboard** |
 | ![Trackpad tab](docs/screenshots/trackpad.jpg) | ![Dashboard tab: clock and study strip](docs/screenshots/dashboard.jpg) |
+| **기록 (Study log)** | |
+| ![기록 tab: month calendar, streak, a day's runs as 10-minute blocks and its AI session](docs/screenshots/history.jpg) | |
 
 Screenshots come from `node scripts/screenshots.mjs` against a running demo (needs Playwright). Everything in them is fake data.
 
