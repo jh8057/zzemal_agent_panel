@@ -11,7 +11,7 @@ npm install
 npm run demo   # builds, then serves the panel on http://localhost:8787 with made-up data
 ```
 
-Demo mode uses a fresh database in a temp folder (nothing is written to `data/`), fills it with a week of 순공 time and two finished AI sessions, and keeps fake agent activity running. Open it on the iPad at `http://<mac-mini-lan-address>:8787`, or in any browser.
+Demo mode uses a fresh database in a temp folder (nothing is written to `data/`), fills it with a week of 순공 time, two finished AI sessions today and two declared AI sessions with titles and summaries on past days (for the 기록 tab), and keeps fake agent activity running. Open it on the iPad at `http://<mac-mini-lan-address>:8787`, or in any browser.
 
 | Panel | Activity |
 | --- | --- |
