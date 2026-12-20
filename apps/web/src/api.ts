@@ -142,3 +142,46 @@ export async function fetchWorkLog(from: string, to: string): Promise<WorkLog> {
   if (!res.ok || typeof body?.markdown !== 'string') throw new Error(`AI 작업 기록을 못 불러왔어요 (${res.status})`);
   return body;
 }
+
+export type Prompt = { id: number; title: string; body: string; uses: number; lastUsed: string | null; created: string; updated: string };
+/** `real: false`: nothing reached the Mac (demo, not a Mac, no pairing code), and `note` says why. */
+export type PasteResult = { prompt: Prompt; real: boolean; note?: string };
+
+const promptError = async (res: Response, what: string) => {
+  const body = (await res.json().catch(() => null)) as { message?: string } | null;
+  return new Error(body?.message ?? `${what} (${res.status})`);
+};
+
+export async function fetchPrompts(): Promise<Prompt[]> {
+  const res = await fetch('/api/prompts');
+  const body = (await res.json().catch(() => null)) as { prompts?: Prompt[] } | null;
+  if (!res.ok || !Array.isArray(body?.prompts)) throw new Error(`프롬프트를 못 불러왔어요 (${res.status})`);
+  return body.prompts;
+}
+
+/** Creates a prompt, or updates it when `id` is given. */
+export async function savePrompt(p: { title: string; body: string }, id?: number): Promise<Prompt> {
+  const res = await fetch(id === undefined ? '/api/prompts' : `/api/prompts/${id}`, {
+    method: id === undefined ? 'POST' : 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(p),
+  });
+  if (!res.ok) throw await promptError(res, '저장하지 못했어요');
+  return ((await res.json()) as { prompt: Prompt }).prompt;
+}
+
+export async function deletePrompt(id: number): Promise<void> {
+  const res = await fetch(`/api/prompts/${id}`, { method: 'DELETE' });
+  if (!res.ok) throw await promptError(res, '지우지 못했어요');
+}
+
+/** Pastes a saved prompt into the Mac's focused input box; `submit` also presses Enter. */
+export async function pastePrompt(id: number, submit: boolean): Promise<PasteResult> {
+  const res = await fetch(`/api/prompts/${id}/paste`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ submit }),
+  });
+  if (!res.ok) throw await promptError(res, '붙여넣지 못했어요');
+  return (await res.json()) as PasteResult;
+}

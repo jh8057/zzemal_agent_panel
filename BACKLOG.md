@@ -28,6 +28,10 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R7. (PR #19) Study history tab (owner chose it, 2026-12-19): a new tab with 순공 per day (list of runs with start, end and length), a month calendar shaded by study time, the current and longest streak of days studied, and AI session time per day with session titles and summaries. Server: `GET /api/study/history?from=&to=`.
 - [x] R8. (PR #20) 10-minute marks while studying (owner's idea, 2026-12-19): while the 순공 timer runs, fill one block per 10 minutes on the timer card (like a progress strip of 10-minute blocks) and show a short "10분 달성" style mark each time one fills; the history tab shows each run as its 10-minute blocks.
 - [x] R9. (PR #21, merged into the #20 branch; recovered in PR #22) Small: demo seeds declared AI sessions with titles and summaries on past days, so the 기록 tab shows them (picked by the nightly run).
+- [x] R10. (PR #25) Daily 순공 goal (owner asked for more PRs, 2026-12-20): pick a goal on the timer card, see progress and 달성, ✓ on 기록 calendar days that reached it; `PUT /api/study/goal`; goal in `study_status` / `study_report`.
+- [x] R11. (PR #26, stacked on #25) AI work log export (owner's pick on the next-feature card): a month's AI sessions as Markdown from the 기록 tab (copy or .md), `GET /api/study/worklog`, `work_log` MCP tool.
+- [x] R12. (PR #27, stacked on #26) Break nudge: after 50 minutes without a pause, the timer card suggests a break (쉬기 pauses, 계속할게요 hides until the next 50).
+- [x] R10. (PR #24) Prompt library (owner chose it, 2026-12-20, as a feature that helps use AI better): a 프롬프트 tab with saved prompts as cards (add, edit, delete, use count, five starter prompts). 붙여넣기 pastes one into the Mac's focused input box (pbcopy + ⌘V through the trackpad helper), 보내기 also presses Enter. Server: `/api/prompts` CRUD and `POST /api/prompts/:id/paste`.
 
 ## Phase 2 (needs the Mac mini)
 
