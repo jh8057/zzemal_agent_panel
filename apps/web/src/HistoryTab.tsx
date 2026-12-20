@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { fetchHistory, type HistoryDay, type StudyHistory } from './api';
 import { duration } from './useStudy';
+import { TenMinuteBlocks } from './TenMinutes';
 
 const two = (n: number) => String(n).padStart(2, '0');
 export const dayKey = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
@@ -139,6 +140,7 @@ function DayDetail({ day }: { day: HistoryDay | undefined }) {
               <span className="run-time">
                 {hm(r.start)}–{hm(r.end)}
               </span>
+              <TenMinuteBlocks ms={r.ms} label={`${hm(r.start)} 회차`} />
               <span className="run-len">{duration(r.ms)}</span>
             </li>
           ))}

@@ -1,10 +1,12 @@
 import type { LiveStudy } from './useStudy';
 import { clock, duration } from './useStudy';
+import { TenMinuteBlocks, useTenMinuteMark } from './TenMinutes';
 
 const STATE_LABEL = { idle: '대기', running: '순공 중', paused: '일시정지' } as const;
 
 /** Start/pause/stop for the 순공 timer, with the current run and today's total. */
 export function StudyCard({ study }: { study: LiveStudy | null }) {
+  const mark = useTenMinuteMark(study ? study.runMs : null, study?.state === 'running');
   if (!study) return null;
   const { state, busy } = study;
   return (
@@ -34,6 +36,16 @@ export function StudyCard({ study }: { study: LiveStudy | null }) {
           </button>
         )}
       </div>
+      {state !== 'idle' && (
+        <div className="study-blocks">
+          <TenMinuteBlocks ms={study.runMs} live={state === 'running'} label="이번 회차" />
+          {mark !== null && (
+            <span className="ten-mark" role="status" key={mark}>
+              {mark}분 달성
+            </span>
+          )}
+        </div>
+      )}
       {study.error && <p className="study-error" role="alert">{study.error}</p>}
     </section>
   );
