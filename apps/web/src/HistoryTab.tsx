@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { fetchHistory, type HistoryDay, type StudyHistory } from './api';
 import { duration, goalLabel } from './useStudy';
 import { TenMinuteBlocks } from './TenMinutes';
+import { WorkLogPanel } from './WorkLogPanel';
 
 const two = (n: number) => String(n).padStart(2, '0');
 export const dayKey = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
@@ -28,6 +29,7 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [selected, setSelected] = useState(() => dayKey(today));
   const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const [showLog, setShowLog] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -56,6 +58,9 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
   const day = days.find((d) => d.date === selected);
   const blanks = month.getDay();
   const todayKey = dayKey(today);
+  // The work log covers the month shown, up to today.
+  const monthEnd = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+  const logTo = dayKey(monthEnd > today ? today : monthEnd);
 
   return (
     <div className="history">
@@ -66,6 +71,9 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
             {month.getFullYear()}년 {month.getMonth() + 1}월
           </h2>
           <button aria-label="다음 달" onClick={() => move(1)}>›</button>
+          <button className="worklog-open" aria-pressed={showLog} disabled={month > today} onClick={() => setShowLog((v) => !v)}>
+            AI 작업 기록
+          </button>
         </div>
         {history && (
           <dl className="history-stats" aria-label="이번 달 요약">
@@ -114,7 +122,10 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
                 aria-selected={d.date === selected}
                 aria-label={`${Number(d.date.slice(8))}일 ${duration(d.ms)}${met(d) ? ' 목표 달성' : ''}`}
                 className={`cal-day lv-${level(d.ms)}${met(d) ? ' goal-met' : ''}${d.date === todayKey ? ' today' : ''}${d.date === selected ? ' selected' : ''}`}
-                onClick={() => setSelected(d.date)}
+                onClick={() => {
+                  setSelected(d.date);
+                  setShowLog(false);
+                }}
               >
                 <span className="cal-num">{Number(d.date.slice(8))}</span>
                 {d.ms > 0 && <span className="cal-ms">{Math.floor(d.ms / 60_000)}분</span>}
@@ -127,7 +138,11 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
               </button>
             ))}
           </div>
-          <DayDetail day={day} />
+          {showLog && month <= today ? (
+            <WorkLogPanel from={dayKey(month)} to={logTo} onClose={() => setShowLog(false)} />
+          ) : (
+            <DayDetail day={day} />
+          )}
         </div>
       )}
     </div>

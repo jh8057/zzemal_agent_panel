@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { CardBus } from './cards.js';
 import type { EventStore } from './events.js';
 import type { StudyStore, StudySummary } from './study.js';
+import { lastDays, parseRange, workLog } from './workLog.js';
 
 export type StudyToolDeps = {
   events: EventStore;
@@ -10,6 +11,8 @@ export type StudyToolDeps = {
   study: StudyStore;
   /** Today's summary, AI time included (the same numbers the iPad shows). */
   summary: () => StudySummary;
+  /** Clock for work_log's default range. */
+  now?: () => Date;
 };
 
 const MIN = 60_000;
@@ -98,6 +101,7 @@ const statusText = (s: StudySummary) =>
  */
 export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
   const { events, cards, study, summary } = deps;
+  const now = deps.now ?? (() => new Date());
 
   server.registerTool(
     'study_status',
@@ -228,6 +232,51 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
       const report = studyReport(summary());
       if (show_on_ipad) cards.show({ agent, level: 'info', title: '오늘의 순공 리포트', lines: report.lines });
       return { content: [{ type: 'text', text: report.lines.join('\n') }], structuredContent: report };
+    },
+  );
+
+  const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+  server.registerTool(
+    'work_log',
+    {
+      title: 'AI work log as Markdown',
+      description:
+        'AI session time and the sessions you declared with session_start / session_end (title, time, length, summary), per day, as Markdown for a portfolio or a retro. Defaults to the last 7 days; at most 62 days.',
+      inputSchema: {
+        from: day.optional().describe('First day, YYYY-MM-DD (server local time)'),
+        to: day.optional().describe('Last day, YYYY-MM-DD, inclusive'),
+      },
+      outputSchema: {
+        from: z.string(),
+        to: z.string(),
+        aiMinutes: z.number(),
+        sessions: z.number(),
+        declared: z.number(),
+        studyMinutes: z.number(),
+        aiDays: z.number(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ from, to }) => {
+      const t = now();
+      const range = from || to ? parseRange(from ?? to, to ?? from) : lastDays(t, 7);
+      if ('error' in range) {
+        const text = range.error === 'range_too_long' ? '기간은 62일까지예요.' : 'from과 to는 YYYY-MM-DD이고 from이 to보다 늦으면 안 돼요.';
+        return { content: [{ type: 'text', text }], isError: true };
+      }
+      const log = workLog(study, events, range.from, range.to, t);
+      return {
+        content: [{ type: 'text', text: log.markdown }],
+        structuredContent: {
+          from: log.from,
+          to: log.to,
+          aiMinutes: Math.floor(log.aiMs / MIN),
+          sessions: log.sessions,
+          declared: log.declared,
+          studyMinutes: Math.floor(log.studyMs / MIN),
+          aiDays: log.aiDays,
+        },
+      };
     },
   );
 }

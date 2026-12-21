@@ -78,6 +78,7 @@ The panel is also an MCP server, at `http://<panel>:8787/mcp` (Streamable HTTP).
 - `study_status`: the 순공 timer's state, the current run and today's study and AI session time (minutes in `structuredContent`, one Korean line as text). Read-only.
 - `study_start`, `study_pause`, `study_stop` (`agent`): drive the 순공 timer, the same as the buttons on the Panel tab. Each change shows a card on the iPad ("claude: 순공 타이머 시작"), is logged in the Activity tab, and makes the iPad reload the timer at once.
 - `study_report` (optional `show_on_ipad`, `agent`): today's 순공 against the average of the past six days, the last 7 days' total, days studied and best day, and today's AI session time, as Korean lines plus the numbers. With `show_on_ipad` it also shows the report as a card. Read-only.
+- `work_log` (optional `from`, `to` as YYYY-MM-DD, default the last 7 days, at most 62): the AI work log as Markdown (see History below), with the totals in `structuredContent`. Read-only.
 
 - `session_start` (`title`, optional `session`, `agent`) and `session_end` (`session`, optional `summary`, `agent`): mark an AI work session explicitly. It counts in today's AI session time from start to end, through quiet gaps, and the Dashboard shows sessions still open ("진행 중 1"). Pass your own session id (Claude Code's) so the session and its logged activity count once. Ending one shows a card with its length and your summary. A session nobody ends stops counting 12 hours after it started.
 
@@ -140,6 +141,8 @@ AI session time is worked out from activity events: for each session (or each ag
 The 기록 tab shows one month at a time (‹ › to move). Each day on the calendar is shaded by its 순공 (none, under 30 minutes, under an hour, under two hours, two hours or more) with the minutes written in, and a small dot marks days with AI session time. Above it: this month's total, days studied, and the streak (days in a row with any 순공, counted up to today, or yesterday while today has none yet) with the longest streak ever. Tap a day to see its runs (start, end, length; a run across midnight is split between the days) and its AI session time, with the sessions agents declared (`session_start` / `session_end`) by title, time and summary.
 
 API: `GET /api/study/history?from=YYYY-MM-DD&to=YYYY-MM-DD` (inclusive, at most 62 days, local days of the server).
+
+**AI work log.** The **AI 작업 기록** button next to the month opens that month's AI work (up to today) as Markdown, ready for a portfolio or a retro: totals (AI session time, sessions, days, sessions with a title, 순공 in the same days), then each day with AI time and the sessions agents declared with `session_start` / `session_end` (title, agent, time, length, summary). **복사** copies it; over plain http on the LAN, where Safari has no clipboard API, it selects the text for a long-press copy instead. **파일로 저장** downloads it as a `.md` file. API: `GET /api/study/worklog?from=&to=` (same range rules), answering `{ markdown, aiMs, sessions, declared, studyMs, aiDays }`. Agents get the same log with the `work_log` tool.
 
 ## Dashboard
 
