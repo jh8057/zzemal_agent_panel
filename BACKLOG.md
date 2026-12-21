@@ -38,6 +38,7 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R17. (PR #31) Small (nightly run 2026-12-22): 이번 주 and 지난 주 ranges next to the month in the AI work log, for a weekly retro.
 - [x] R18. (PR #32, stacked on #31) Small: break nudge interval as a setting (25, 50 or 90 minutes, or off), `PUT /api/study/break`.
 - [x] R19. (PR #33, stacked on #32) Docs: retake README screenshots (prompts tab and AI work log added); work log buttons kept above the tab bar in landscape.
+- [x] R20. (PR #34) Routines (owner's idea, 2026-12-22): weekly habits typed in on the iPad (홈트 twice a week, 책 읽기, 다이어리), checked off on the Dashboard or per day on the Panel tab, lit up after a reminder time. `/api/routines`.
 
 ## Phase 2 (needs the Mac mini)
 
@@ -48,3 +49,5 @@ Nightly runs skip these (2026-12-18): each needs the Mac mini, the iPad, ESP32 h
 - [ ] ESP32 mood lamp MCP server button; optional small ESP32 status display fed by the same event stream.
 - [ ] Real Mac executors for items 7 and 8: `open`/Shortcuts for quick actions, and pointer and key input (needs macOS Accessibility permission). Behind the pairing code.
 - [ ] Optional remote access (private network) after checking cost.
+- [ ] Routines from TickTick (needs the owner's go-ahead and an API token in `.env`): TickTick has an official MCP server (`https://mcp.ticktick.com`, OAuth or bearer token) with `list_habits`, `get_habit_checkins` and `upsert_habit_checkins`, so habits could be read and checked off from the panel.
+- [ ] Routines from a calendar (needs the owner's go-ahead and calendar access): show today's matching events next to the routines.

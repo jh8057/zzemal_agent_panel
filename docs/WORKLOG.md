@@ -63,3 +63,4 @@
 - R17 (PR #31, nightly run): work log range buttons (month, this week, last week; Monday first). Open: nothing.
 - R18 (PR #32, stacked on #31): break nudge interval setting in `study_settings` (`break_minutes`, default 50, 0 = off), picker on the timer card. Open: nothing.
 - R19 (PR #33, stacked on #32): seven README screenshots retaken; the work log text box is capped at 32vh so its buttons clear the tab bar on an iPad in landscape. Open: nothing.
+- R20 (PR #34, from the owner's request): routines with a weekly target, day checks and an on-screen reminder (`routines`, `routine_checks`). Open: TickTick and calendar as sources wait for the owner; README screenshots do not show routines yet.
