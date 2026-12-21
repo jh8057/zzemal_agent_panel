@@ -57,3 +57,9 @@
 - R14 (PR #28, stacked on #27, nightly run): goal bar and "목표 N시간 · N%" on the Dashboard strip. Open: nothing.
 - R15 (PR #29, stacked on #28): `study_goal` MCP tool with card and activity row. Open: nothing.
 - R16 (PR #30, stacked on #29): shared server `format.ts`; goal text "2시간" instead of "2시간 0분". Open: six stacked PRs (#25 to #30) wait for review; merge them in order.
+
+## 2026-12-22
+
+- R17 (PR #31, nightly run): work log range buttons (month, this week, last week; Monday first). Open: nothing.
+- R18 (PR #32, stacked on #31): break nudge interval setting in `study_settings` (`break_minutes`, default 50, 0 = off), picker on the timer card. Open: nothing.
+- R19 (PR #33, stacked on #32): seven README screenshots retaken; the work log text box is capped at 32vh so its buttons clear the tab bar on an iPad in landscape. Open: nothing.

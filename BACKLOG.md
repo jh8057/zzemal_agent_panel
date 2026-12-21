@@ -35,6 +35,9 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R14. (PR #28, stacked on #27) Small (nightly run 2026-12-21): the Dashboard strip shows today's progress toward the daily goal.
 - [x] R15. (PR #29, stacked on #28) Small: `study_goal` MCP tool so agents can set or clear the daily goal (card on the iPad, activity row, timer reloads).
 - [x] R16. (PR #30, stacked on #29) Cleanup: one server `format.ts` (`duration`, `goalLabel`, `hm`) instead of copies; goal lines read "2시간" like the iPad.
+- [x] R17. (PR #31) Small (nightly run 2026-12-22): 이번 주 and 지난 주 ranges next to the month in the AI work log, for a weekly retro.
+- [x] R18. (PR #32, stacked on #31) Small: break nudge interval as a setting (25, 50 or 90 minutes, or off), `PUT /api/study/break`.
+- [x] R19. (PR #33, stacked on #32) Docs: retake README screenshots (prompts tab and AI work log added); work log buttons kept above the tab bar in landscape.
 
 ## Phase 2 (needs the Mac mini)
 
