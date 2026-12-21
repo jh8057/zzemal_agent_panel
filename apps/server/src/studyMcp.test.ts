@@ -58,6 +58,34 @@ describe('study tools on the panel MCP server', () => {
     expect(events.list().map((e) => e.tool)).toEqual(['study_stop', 'study_pause', 'study_start']);
   });
 
+  it('lets an agent set and clear the daily goal, with a card and an activity row', async () => {
+    const c = clock(at(9));
+    const events = new EventStore(':memory:', c.now);
+    const study = new StudyStore(':memory:', c.now);
+    study.record(at(8), at(8, 30));
+    const cards = new CardBus(c.now);
+    const shown: { title: string; lines: string[] }[] = [];
+    cards.subscribe((card) => shown.push({ title: card.title, lines: card.lines }));
+    const app = createApp({ now: c.now, events, study, cards, sweepMs: 0 });
+    const agent = await agentFor(app);
+    clients.push(agent);
+
+    const set = await agent.callTool({ name: 'study_goal', arguments: { minutes: 120, agent: 'claude' } });
+    expect(set.structuredContent).toMatchObject({ goalMinutes: 120, todayMinutes: 30 });
+    expect((await (await app.request('/api/study')).json()).goalMs).toBe(120 * MIN);
+    expect(shown[0]).toEqual({ title: 'claude: 하루 목표 2시간 0분', lines: ['오늘 순공 30분 · 25%'] });
+    expect(events.list()[0]).toMatchObject({ tool: 'study_goal', agent: 'claude' });
+
+    // Out of range is refused by the schema and changes nothing.
+    const bad = await agent.callTool({ name: 'study_goal', arguments: { minutes: 5 } });
+    expect(bad.isError).toBe(true);
+    expect(study.goal()).toBe(120 * MIN);
+
+    const cleared = await agent.callTool({ name: 'study_goal', arguments: { minutes: null, agent: 'claude' } });
+    expect(cleared.structuredContent).toMatchObject({ goalMinutes: null });
+    expect(shown[1].title).toBe('claude: 하루 목표 지움');
+  });
+
   it('reports the day and can show the report on the iPad', async () => {
     const c = clock(at(21));
     const study = new StudyStore(':memory:', c.now);
