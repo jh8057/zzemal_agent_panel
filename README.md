@@ -27,12 +27,12 @@ Screenshots come from `node scripts/screenshots.mjs` against a running demo (nee
 
 ## What it does (planned MVP)
 
-- **Panel tab**: a 순공 timer, then a grid of buttons defined in one config file (focus mode, music, VS Code, Terminal, notes and so on). Each button calls an MCP tool through the panel server.
+- **Panel tab**: a 순공 timer, this week's routines, then a grid of buttons defined in one config file (focus mode, music, VS Code, Terminal, notes and so on). Each button calls an MCP tool through the panel server.
 - **Activity tab**: live agent sessions (SSE): a card per session saying whether it is working, needs you or is done, and a conversation feed (request → steps → answer), plus approve / reject cards for risky actions (human in the loop).
 - **Prompts tab (프롬프트)**: a library of prompts you use often. One tap pastes one into the AI's input box on the Mac (Claude Code, a chat window), or pastes and sends it.
 - **Trackpad tab**: the iPad as a mouse and keyboard for the Mac.
 - **History tab (기록)**: a month calendar shaded by 순공, the study streak, and each day's runs and AI sessions.
-- **Dashboard tab**: clock, today's 순공 and AI session time (with progress toward the daily goal when one is set), and the last 7 days. The iPad falls back to this tab when nobody touches it.
+- **Dashboard tab**: clock, today's routines to check off, today's 순공 and AI session time (with progress toward the daily goal when one is set), and the last 7 days. The iPad falls back to this tab when nobody touches it.
 
 ## Architecture
 
@@ -122,6 +122,17 @@ Each card shows how many times it was used, and each paste is logged on the Acti
 On the Mac the prompt goes onto the clipboard with `/usr/bin/pbcopy` (fixed path, text on stdin, no shell), and the trackpad helper presses ⌘V (and Enter for 보내기). Pasting keeps line breaks and Hangul intact, where typing key by key would not. It replaces what was on the clipboard. Paste is real exactly when the trackpad is real (macOS, `PANEL_PAIRING_CODE` set, not demo, `TRACKPAD` not `fake`) and needs the same Accessibility permission; without it the prompt is still put on the clipboard and the card says so. Elsewhere nothing reaches the Mac and the card says why.
 
 API: `GET /api/prompts`, `POST /api/prompts` and `PUT /api/prompts/:id` (`{ title, body }`), `DELETE /api/prompts/:id`, `POST /api/prompts/:id/paste` (`{ submit: true }` to press Enter). Paste takes only a stored prompt's id, never text from the request.
+
+## Routines (루틴)
+
+Habits to keep up each week, typed in on the iPad: a name, how often (주 1회 to 주 6회, or 매일) and an optional reminder time. A new database starts with 홈트 (twice a week), 책 읽기 and 다이어리 쓰기 (daily); change or delete them freely.
+
+- **Dashboard**: today's routines as buttons; tap one to check it off, tap again to undo. Once its reminder time passes, a routine lights up ("지금 할 시간이에요") and stays lit until it is done or the day ends. A routine that already reached its weekly target is left out.
+- **Panel tab**: one row per routine with a dot per day (Monday first), so a forgotten earlier day this week can be filled in, plus 편집 and 루틴 추가. A weekly routine says "오늘은 꼭 해야 해요" when skipping today would miss the week's target.
+
+The reminder is only on the panel's screen: no sound, and nothing is sent to a phone. Days and weeks follow the server's local time. Routines live in the panel database (`routines`, `routine_checks`), at most 20.
+
+API: `GET /api/routines`, `POST /api/routines` and `PUT /api/routines/:id` (`{ title, perWeek, remindAt }`, `remindAt` as `"HH:MM"` or `null`), `DELETE /api/routines/:id`, `PUT /api/routines/:id/days/:date` (`{ done }`, the last 7 days only). Each answers with the whole list.
 
 ## Trackpad
 

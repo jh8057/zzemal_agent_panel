@@ -42,6 +42,6 @@ export const study = {
 
 /** fetch mock that answers the panel's API routes with fake data. */
 export const apiFetch = async (url: string) => {
-  const body = url === '/api/panel' ? { buttons: [] } : url.startsWith('/api/study') ? study : { ok: true };
+  const body = url === '/api/panel' ? { buttons: [] } : url.startsWith('/api/study') ? study : url === '/api/routines' ? { today: '2026-12-15', routines: [] } : { ok: true };
   return new Response(JSON.stringify(body), { status: 200 });
 };

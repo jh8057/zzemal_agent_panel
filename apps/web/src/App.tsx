@@ -3,6 +3,7 @@ import { DEFAULT_TAB, TABS, type TabId } from './tabs';
 import { useHealth, type ServerState } from './useHealth';
 import { useActivity } from './useActivity';
 import { useStudy } from './useStudy';
+import { useRoutines } from './useRoutines';
 import { useIdle } from './useIdle';
 import { PanelTab } from './PanelTab';
 import { ActivityTab } from './ActivityTab';
@@ -45,6 +46,7 @@ function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
   const activity = useActivity();
   // An agent changing the timer (study_start / pause / stop over MCP) shows up as activity: reload right away.
   const study = useStudy(undefined, activity.events.find((e) => e.tool.startsWith('study_'))?.id);
+  const routines = useRoutines();
   const current = TABS.find((t) => t.id === tab)!;
   const index = TABS.indexOf(current);
   const now = useNow(10_000);
@@ -85,12 +87,12 @@ function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
           <h1>{current.label}</h1>
           <p className="hint">{current.hint}</p>
         </div>
-        {tab === 'panel' && <PanelTab study={study} />}
+        {tab === 'panel' && <PanelTab study={study} routines={routines} />}
         {tab === 'activity' && <ActivityTab events={activity.events} state={activity.state} focusId={activity.newApproval} />}
         {tab === 'prompts' && <PromptsTab />}
         {tab === 'trackpad' && <TrackpadTab />}
         {tab === 'history' && <HistoryTab />}
-        {tab === 'dashboard' && <DashboardTab study={study} />}
+        {tab === 'dashboard' && <DashboardTab study={study} routines={routines} />}
       </main>
 
       <AgentCards cards={activity.cards} dismiss={activity.dismissCard} />

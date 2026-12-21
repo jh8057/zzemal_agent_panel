@@ -1382,3 +1382,90 @@ button { font: inherit; color: inherit; cursor: pointer; }
   cursor: pointer;
 }
 .worklog-ranges button[aria-pressed='true'] { background: var(--lime); color: #11130c; box-shadow: none; font-weight: 600; }
+
+/* ───────── Routines ───────── */
+.routine-card {
+  margin-bottom: 20px;
+  padding: 16px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--glass);
+}
+.routine-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.routine-head h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--text-2); }
+.routine-list { margin: 8px 0 0; padding: 0; list-style: none; }
+.routine-row { display: flex; align-items: center; gap: 20px; padding: 10px 0; }
+.routine-row + .routine-row { border-top: 1px solid var(--line); }
+.routine-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.routine-name strong { font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
+.routine-name span { font-size: 14px; color: var(--muted); }
+.routine-name em { font-style: normal; }
+.routine-done em, .routine-met em { color: var(--lime); }
+.routine-days { display: flex; gap: 6px; }
+.routine-days button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+}
+.routine-days button.today { border-color: var(--lime); color: var(--text); }
+.routine-days button[aria-pressed='true'] { border-color: transparent; background: var(--lime); color: #11130c; font-weight: 700; }
+.routine-days button:disabled { cursor: default; }
+.routine-days button:not(.today):disabled { opacity: 0.4; }
+.routine-empty { padding: 12px 0; color: var(--muted); }
+
+.routine-editor { grid-template-columns: 2fr 1fr 1fr; max-width: none; margin-top: 12px; padding: 0 0 8px; border: 0; background: none; }
+.routine-editor .confirm-actions { grid-column: 1 / -1; margin-top: 0; }
+.routine-editor input { min-width: 0; min-height: 57px; }
+.routine-editor select {
+  min-height: 57px;
+  padding: 0 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--bg-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+}
+
+.routine-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 960px; }
+.routine-chip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 10px 24px 10px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--glass);
+  text-align: left;
+}
+.routine-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--line-2);
+  border-radius: 50%;
+  font-weight: 700;
+}
+.routine-chip-text { display: flex; flex-direction: column; gap: 1px; }
+.routine-chip-text strong { font-size: 18px; font-weight: 600; }
+.routine-chip-text span { font-size: 14px; color: var(--muted); }
+.routine-chip.calling { border-color: var(--amber); background: var(--amber-dim); }
+.routine-chip.calling .routine-tick { border-color: var(--amber); }
+.routine-chip.calling .routine-chip-text span { color: var(--amber); }
+.routine-chip.done { opacity: 0.7; }
+.routine-chip.done .routine-tick { border-color: transparent; background: var(--lime); color: #11130c; }
+@media (max-width: 700px) { .routine-row { flex-wrap: wrap; } .routine-days { order: 3; width: 100%; } }
+@media (max-width: 900px) { .routine-editor { grid-template-columns: 1fr 1fr; } .routine-title-field { grid-column: 1 / -1; } }
+/* iPad landscape: a smaller clock, so the clock, routines and study strip fit above the dock. */
+@media (max-height: 900px) {
+  .dashboard:has(.routine-strip) { gap: 28px; }
+  .dashboard:has(.routine-strip) .clock-time { font-size: clamp(120px, 18vw, 210px); }
+}

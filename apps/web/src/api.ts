@@ -158,7 +158,7 @@ export type Prompt = { id: number; title: string; body: string; uses: number; la
 /** `real: false`: nothing reached the Mac (demo, not a Mac, no pairing code), and `note` says why. */
 export type PasteResult = { prompt: Prompt; real: boolean; note?: string };
 
-const promptError = async (res: Response, what: string) => {
+const responseError = async (res: Response, what: string) => {
   const body = (await res.json().catch(() => null)) as { message?: string } | null;
   return new Error(body?.message ?? `${what} (${res.status})`);
 };
@@ -177,13 +177,13 @@ export async function savePrompt(p: { title: string; body: string }, id?: number
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(p),
   });
-  if (!res.ok) throw await promptError(res, '저장하지 못했어요');
+  if (!res.ok) throw await responseError(res, '저장하지 못했어요');
   return ((await res.json()) as { prompt: Prompt }).prompt;
 }
 
 export async function deletePrompt(id: number): Promise<void> {
   const res = await fetch(`/api/prompts/${id}`, { method: 'DELETE' });
-  if (!res.ok) throw await promptError(res, '지우지 못했어요');
+  if (!res.ok) throw await responseError(res, '지우지 못했어요');
 }
 
 /** Pastes a saved prompt into the Mac's focused input box; `submit` also presses Enter. */
@@ -193,6 +193,33 @@ export async function pastePrompt(id: number, submit: boolean): Promise<PasteRes
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ submit }),
   });
-  if (!res.ok) throw await promptError(res, '붙여넣지 못했어요');
+  if (!res.ok) throw await responseError(res, '붙여넣지 못했어요');
   return (await res.json()) as PasteResult;
 }
+
+/** `done` today, `met` this week's target reached, `last` skipping today misses the target, `due` still to do. */
+export type RoutineState = 'done' | 'met' | 'last' | 'due';
+/** `perWeek` 7 is every day. `remindAt` is "HH:MM" or null. */
+export type RoutineInput = { title: string; perWeek: number; remindAt: string | null };
+export type Routine = RoutineInput & { id: number; state: RoutineState; count: number; days: { date: string; done: boolean }[] };
+export type RoutineList = { today: string; routines: Routine[] };
+
+/** Every routine route answers with the whole list. */
+async function routineCall(path: string, what: string, method = 'GET', payload?: unknown): Promise<RoutineList> {
+  const res = await fetch(`/api/routines${path}`, {
+    method,
+    ...(payload === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) }),
+  });
+  if (!res.ok) throw await responseError(res, what);
+  const body = (await res.json().catch(() => null)) as RoutineList | null;
+  if (!Array.isArray(body?.routines)) throw new Error(`${what} (${res.status})`);
+  return body;
+}
+
+export const fetchRoutines = () => routineCall('', '루틴을 못 불러왔어요');
+/** Creates a routine, or updates it when `id` is given. */
+export const saveRoutine = (r: RoutineInput, id?: number) =>
+  routineCall(id === undefined ? '' : `/${id}`, '저장하지 못했어요', id === undefined ? 'POST' : 'PUT', r);
+export const deleteRoutine = (id: number) => routineCall(`/${id}`, '지우지 못했어요', 'DELETE');
+/** Marks a day (YYYY-MM-DD) done or not done. */
+export const checkRoutine = (id: number, date: string, done: boolean) => routineCall(`/${id}/days/${date}`, '체크하지 못했어요', 'PUT', { done });

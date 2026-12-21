@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join, relative } from 'node:path';
-import { seedDemo } from './demo.js';
+import { seedDemo, seedDemoRoutines } from './demo.js';
 import { createApp } from './app.js';
 import { loadRootEnv } from './env.js';
 import { loadPanelConfig } from './panel.js';
@@ -16,6 +16,7 @@ import { EventStore } from './events.js';
 import { loadSessionSecret, Pairing } from './pairing.js';
 import { chooseMacExecutor, MAC_CALL_TIMEOUT_MS, RealMacExecutor } from './macActions.js';
 import { startFakeEvents } from './fakeEvents.js';
+import { RoutineStore } from './routines.js';
 import { choosePromptPaster, PromptStore } from './prompts.js';
 
 loadRootEnv(); // repo-root .env (git-ignored); shell variables still win
@@ -82,7 +83,11 @@ const paster = choosePromptPaster(
   (r): r is MacInputReceiver => r instanceof MacInputReceiver,
 );
 
-const app = createApp({ webRoot, panel, events, mcp, mcpToken, study, pairing, prompts, paster });
+// Weekly routines (same SQLite file).
+const routines = new RoutineStore(dbPath);
+if (demo) seedDemoRoutines(routines);
+
+const app = createApp({ webRoot, panel, events, mcp, mcpToken, study, pairing, prompts, paster, routines });
 
 // Close MCP connections (and stop stdio server processes) on shutdown.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

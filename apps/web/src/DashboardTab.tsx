@@ -1,6 +1,8 @@
 import { useNow } from './useNow';
 import { StudyStrip } from './StudyCard';
+import { RoutineStrip } from './RoutineCard';
 import type { LiveStudy } from './useStudy';
+import type { LiveRoutines } from './useRoutines';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const date = (d: Date) => d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
@@ -13,8 +15,8 @@ export function greeting(hour: number) {
   return '편안한 밤이에요';
 }
 
-/** The idle screen: a large clock and today's real study and AI time. No made-up cards. */
-export function DashboardTab({ study = null }: { study?: LiveStudy | null }) {
+/** The idle screen: a large clock, today's routines, and today's real study and AI time. No made-up cards. */
+export function DashboardTab({ study = null, routines = null }: { study?: LiveStudy | null; routines?: LiveRoutines | null }) {
   const now = useNow();
 
   return (
@@ -31,6 +33,7 @@ export function DashboardTab({ study = null }: { study?: LiveStudy | null }) {
         </span>
         <span className="clock-date">{date(now)}</span>
       </section>
+      {routines && <RoutineStrip routines={routines} now={now} />}
       <StudyStrip study={study} />
     </div>
   );
