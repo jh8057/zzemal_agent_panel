@@ -7,7 +7,30 @@ type Load = { state: 'loading' } | { state: 'error'; message: string } | { state
  * The AI work log for a range as Markdown, ready to paste into a portfolio: copy it, or save it as a .md file.
  * Copying falls back to selecting the text when the clipboard API is missing (plain http on the LAN).
  */
-export function WorkLogPanel({ from, to, onClose }: { from: string; to: string; onClose: () => void }) {
+export type WorkRange = { label: string; from: string; to: string };
+
+const two = (n: number) => String(n).padStart(2, '0');
+const key = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+/**
+ * Ranges the work log offers: the month shown on the calendar (up to today), then this week and last week
+ * (Monday to Sunday, this week up to today) for a weekly retro.
+ */
+export function workLogRanges(month: Date, today: Date): WorkRange[] {
+  const day = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const monday = addDays(day, -((day.getDay() + 6) % 7));
+  const monthEnd = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+  return [
+    { label: `${month.getMonth() + 1}월`, from: key(month), to: key(monthEnd > day ? day : monthEnd) },
+    { label: '이번 주', from: key(monday), to: key(day) },
+    { label: '지난 주', from: key(addDays(monday, -7)), to: key(addDays(monday, -1)) },
+  ];
+}
+
+export function WorkLogPanel({ ranges, onClose }: { ranges: WorkRange[]; onClose: () => void }) {
+  const [pick, setPick] = useState(0);
+  const { from, to } = ranges[Math.min(pick, ranges.length - 1)];
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [copied, setCopied] = useState<'ok' | 'manual' | null>(null);
   const text = useRef<HTMLTextAreaElement>(null);
@@ -46,6 +69,15 @@ export function WorkLogPanel({ from, to, onClose }: { from: string; to: string; 
           ×
         </button>
       </div>
+      {ranges.length > 1 && (
+        <div className="worklog-ranges" role="group" aria-label="기간">
+          {ranges.map((r, i) => (
+            <button key={r.label} aria-pressed={i === pick} onClick={() => setPick(i)}>
+              {r.label}
+            </button>
+          ))}
+        </div>
+      )}
       {load.state === 'loading' && <p className="placeholder">불러오는 중…</p>}
       {load.state === 'error' && <p className="placeholder error">{load.message}</p>}
       {load.state === 'ready' && (

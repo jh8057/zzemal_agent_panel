@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { fetchHistory, type HistoryDay, type StudyHistory } from './api';
 import { duration, goalLabel } from './useStudy';
 import { TenMinuteBlocks } from './TenMinutes';
-import { WorkLogPanel } from './WorkLogPanel';
+import { WorkLogPanel, workLogRanges } from './WorkLogPanel';
 
 const two = (n: number) => String(n).padStart(2, '0');
 export const dayKey = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
@@ -58,9 +58,6 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
   const day = days.find((d) => d.date === selected);
   const blanks = month.getDay();
   const todayKey = dayKey(today);
-  // The work log covers the month shown, up to today.
-  const monthEnd = new Date(month.getFullYear(), month.getMonth() + 1, 0);
-  const logTo = dayKey(monthEnd > today ? today : monthEnd);
 
   return (
     <div className="history">
@@ -139,7 +136,7 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
             ))}
           </div>
           {showLog && month <= today ? (
-            <WorkLogPanel from={dayKey(month)} to={logTo} onClose={() => setShowLog(false)} />
+            <WorkLogPanel key={dayKey(month)} ranges={workLogRanges(month, today)} onClose={() => setShowLog(false)} />
           ) : (
             <DayDetail day={day} />
           )}

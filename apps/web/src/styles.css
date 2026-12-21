@@ -1366,3 +1366,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .strip-goal { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .strip-goal .goal-bar { width: 120px; height: 6px; }
 .strip-goal.done .strip-sub { color: var(--lime); }
+
+.worklog-ranges { display: flex; gap: 6px; flex-wrap: wrap; }
+.worklog-ranges button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--glass-2);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.worklog-ranges button[aria-pressed='true'] { background: var(--lime); color: #11130c; box-shadow: none; font-weight: 600; }
