@@ -72,6 +72,8 @@ export type StudySummary = {
   ai: { todayMs: number; sessions: number; open?: number };
   /** Daily 순공 goal, null when none; missing from older servers. */
   goalMs?: number | null;
+  /** Break nudge after this much study without a pause, null when off; missing from older servers (then 50 minutes). */
+  breakMs?: number | null;
 };
 export type StudyAction = 'start' | 'pause' | 'stop';
 
@@ -95,6 +97,13 @@ export async function studyAction(action: StudyAction): Promise<StudySummary> {
 export async function setStudyGoal(minutes: number | null): Promise<StudySummary> {
   return parseStudy(
     await fetch('/api/study/goal', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ minutes }) }),
+  );
+}
+
+/** Sets the break nudge in minutes (15 to 180), or turns it off with 0. */
+export async function setStudyBreak(minutes: number): Promise<StudySummary> {
+  return parseStudy(
+    await fetch('/api/study/break', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ minutes }) }),
   );
 }
 

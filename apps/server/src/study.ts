@@ -22,7 +22,14 @@ export type StudySummary = {
   ai: { todayMs: number; sessions: number; open: number };
   /** Daily 순공 goal, or null when none is set. */
   goalMs: number | null;
+  /** Continuous study before the break nudge (default 50 minutes), or null when the nudge is off. */
+  breakMs: number | null;
 };
+
+/** Break nudge default and allowed range, in minutes (0 turns it off). */
+export const BREAK_DEFAULT_MINUTES = 50;
+export const BREAK_MIN_MINUTES = 15;
+export const BREAK_MAX_MINUTES = 180;
 
 /** Allowed daily goal, in minutes. */
 export const GOAL_MIN_MINUTES = 10;
@@ -118,6 +125,22 @@ export class StudyStore {
     return true;
   }
 
+  /** Minutes of continuous study before the break nudge, in ms; null when it is turned off. */
+  breakAfter(): number | null {
+    const row = this.db.prepare("SELECT value FROM study_settings WHERE key = 'break_minutes'").get() as { value: string } | undefined;
+    const minutes = row ? Number(row.value) : BREAK_DEFAULT_MINUTES;
+    return Number.isInteger(minutes) && minutes > 0 ? minutes * 60_000 : null;
+  }
+
+  /** Sets the break nudge in whole minutes (BREAK_MIN_MINUTES to BREAK_MAX_MINUTES), or 0 to turn it off. False when out of range. */
+  setBreakAfter(minutes: number): boolean {
+    if (!Number.isInteger(minutes) || (minutes !== 0 && (minutes < BREAK_MIN_MINUTES || minutes > BREAK_MAX_MINUTES))) return false;
+    this.db
+      .prepare("INSERT INTO study_settings (key, value) VALUES ('break_minutes', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .run(String(minutes));
+    return true;
+  }
+
   /** Adds a finished run (one segment), e.g. for the demo's past week. */
   record(start: Date, end: Date) {
     const run = Number(
@@ -205,7 +228,7 @@ export class StudyStore {
     const open = this.db.prepare('SELECT start FROM study_segments WHERE "end" IS NULL ORDER BY id DESC LIMIT 1').get() as { start: string } | undefined;
     const segmentMs = open ? Math.max(0, t - Date.parse(open.start)) : 0;
 
-    return { state: this.state(), at: now.toISOString(), runMs, segmentMs, todayMs: week[6].ms, week, ai: aiTime(events, today, now, AI_GAP_MS, this.sessionsSince(addDays(today, -1).toISOString())), goalMs: this.goal() };
+    return { state: this.state(), at: now.toISOString(), runMs, segmentMs, todayMs: week[6].ms, week, ai: aiTime(events, today, now, AI_GAP_MS, this.sessionsSince(addDays(today, -1).toISOString())), goalMs: this.goal(), breakMs: this.breakAfter() };
   }
 
   /** Every segment that touches [from, to) (open ones end at `now`), oldest first. With no range, every segment. */

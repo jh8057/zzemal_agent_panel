@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchStudy, setStudyGoal, studyAction, type StudyAction, type StudySummary } from './api';
+import { fetchStudy, setStudyBreak, setStudyGoal, studyAction, type StudyAction, type StudySummary } from './api';
 import { useNow } from './useNow';
-import { useBreakNudge } from './BreakNudge';
+import { BREAK_AFTER_MS, useBreakNudge } from './BreakNudge';
 
 export type LiveStudy = StudySummary & {
   busy: boolean;
@@ -9,6 +9,8 @@ export type LiveStudy = StudySummary & {
   act: (a: StudyAction) => Promise<void>;
   /** Sets the daily goal in minutes, or clears it with null. */
   setGoal: (minutes: number | null) => Promise<void>;
+  /** Sets the break nudge in minutes, or turns it off with 0. */
+  setBreak: (minutes: number) => Promise<void>;
   /** Minutes without a pause when the break nudge should show (50, 100, …), else null. */
   breakNudge: number | null;
   /** Hides the break nudge until the next 50 minutes. Kept here so it survives the card unmounting on a tab switch. */
@@ -60,13 +62,15 @@ export function useStudy(refreshMs = 30_000, refreshKey?: unknown): LiveStudy | 
   );
   const act = useCallback((a: StudyAction) => send(() => studyAction(a)), [send]);
   const setGoal = useCallback((minutes: number | null) => send(() => setStudyGoal(minutes)), [send]);
+  const setBreak = useCallback((minutes: number) => send(() => setStudyBreak(minutes)), [send]);
 
   const running = data?.summary.state === 'running';
   const extra = data && running ? Math.max(0, now.getTime() - data.fetchedAt) : 0;
   const segmentMs = (data?.summary.segmentMs ?? 0) + extra;
-  const nudge = useBreakNudge(segmentMs, running);
+  const breakMs = data?.summary.breakMs === undefined ? BREAK_AFTER_MS : data.summary.breakMs;
+  const nudge = useBreakNudge(segmentMs, running, breakMs);
 
-  if (!data) return error ? { ...EMPTY, busy, error, act, setGoal, breakNudge: null, dismissBreak: nudge.dismiss } : null;
+  if (!data) return error ? { ...EMPTY, busy, error, act, setGoal, setBreak, breakNudge: null, dismissBreak: nudge.dismiss } : null;
   const { summary } = data;
   const week = summary.week.map((d, i) => (i === summary.week.length - 1 ? { ...d, ms: d.ms + extra } : d));
   return {
@@ -79,6 +83,8 @@ export function useStudy(refreshMs = 30_000, refreshKey?: unknown): LiveStudy | 
     error,
     act,
     setGoal,
+    setBreak,
+    breakMs,
     breakNudge: nudge.minutes,
     dismissBreak: nudge.dismiss,
   };
