@@ -93,6 +93,19 @@ export function StudyCard({ study }: { study: LiveStudy | null }) {
           )}
         </div>
       )}
+      {study.breakNudge !== null && (
+        <div className="break-nudge" role="region" aria-label="쉬는 시간 알림">
+          <p>
+            <strong>{study.breakNudge}분</strong> 쉬지 않고 공부했어요. 5~10분 쉬고 오면 더 오래 갈 수 있어요.
+          </p>
+          <button className="break-pause" disabled={study.busy} onClick={() => void study.act('pause')}>
+            쉬기
+          </button>
+          <button className="break-dismiss" onClick={study.dismissBreak}>
+            계속할게요
+          </button>
+        </div>
+      )}
       {study.error && <p className="study-error" role="alert">{study.error}</p>}
     </section>
   );

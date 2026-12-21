@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
-import { apiFetch, ev, FakeEventSource } from './test-utils';
+import { apiFetch, ev, FakeEventSource, study } from './test-utils';
 
 describe('App', () => {
   beforeEach(() => {
@@ -20,6 +20,20 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('tab', { name: '패널' }));
     expect(screen.getByRole('heading', { name: '패널' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: '패널' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('keeps the break nudge dismissed after leaving the panel tab and coming back', async () => {
+    const running = { ...study, state: 'running', runMs: 60 * 60_000, segmentMs: 55 * 60_000 };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('/api/study') ? new Response(JSON.stringify(running)) : apiFetch(url))));
+    render(<App />);
+    await userEvent.click(screen.getByRole('tab', { name: '패널' }));
+    await screen.findByRole('region', { name: '쉬는 시간 알림' });
+    await userEvent.click(screen.getByRole('button', { name: '계속할게요' }));
+    expect(screen.queryByRole('region', { name: '쉬는 시간 알림' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: '활동' }));
+    await userEvent.click(screen.getByRole('tab', { name: '패널' }));
+    expect(screen.getByRole('heading', { name: '패널' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '쉬는 시간 알림' })).not.toBeInTheDocument();
   });
 
   it('shows the server as connected when health is ok', async () => {

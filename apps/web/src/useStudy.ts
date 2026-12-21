@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchStudy, setStudyGoal, studyAction, type StudyAction, type StudySummary } from './api';
 import { useNow } from './useNow';
+import { useBreakNudge } from './BreakNudge';
 
 export type LiveStudy = StudySummary & {
   busy: boolean;
@@ -8,6 +9,10 @@ export type LiveStudy = StudySummary & {
   act: (a: StudyAction) => Promise<void>;
   /** Sets the daily goal in minutes, or clears it with null. */
   setGoal: (minutes: number | null) => Promise<void>;
+  /** Minutes without a pause when the break nudge should show (50, 100, …), else null. */
+  breakNudge: number | null;
+  /** Hides the break nudge until the next 50 minutes. Kept here so it survives the card unmounting on a tab switch. */
+  dismissBreak: () => void;
 };
 
 /**
@@ -56,11 +61,27 @@ export function useStudy(refreshMs = 30_000, refreshKey?: unknown): LiveStudy | 
   const act = useCallback((a: StudyAction) => send(() => studyAction(a)), [send]);
   const setGoal = useCallback((minutes: number | null) => send(() => setStudyGoal(minutes)), [send]);
 
-  if (!data) return error ? { ...EMPTY, busy, error, act, setGoal } : null;
-  const { summary, fetchedAt } = data;
-  const extra = summary.state === 'running' ? Math.max(0, now.getTime() - fetchedAt) : 0;
+  const running = data?.summary.state === 'running';
+  const extra = data && running ? Math.max(0, now.getTime() - data.fetchedAt) : 0;
+  const segmentMs = (data?.summary.segmentMs ?? 0) + extra;
+  const nudge = useBreakNudge(segmentMs, running);
+
+  if (!data) return error ? { ...EMPTY, busy, error, act, setGoal, breakNudge: null, dismissBreak: nudge.dismiss } : null;
+  const { summary } = data;
   const week = summary.week.map((d, i) => (i === summary.week.length - 1 ? { ...d, ms: d.ms + extra } : d));
-  return { ...summary, runMs: summary.runMs + extra, todayMs: summary.todayMs + extra, week, busy, error, act, setGoal };
+  return {
+    ...summary,
+    runMs: summary.runMs + extra,
+    segmentMs,
+    todayMs: summary.todayMs + extra,
+    week,
+    busy,
+    error,
+    act,
+    setGoal,
+    breakNudge: nudge.minutes,
+    dismissBreak: nudge.dismiss,
+  };
 }
 
 const EMPTY: StudySummary = { state: 'idle', at: '', runMs: 0, todayMs: 0, week: [], ai: { todayMs: 0, sessions: 0 }, goalMs: null };

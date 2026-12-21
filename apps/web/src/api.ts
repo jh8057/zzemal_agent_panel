@@ -64,6 +64,8 @@ export type StudySummary = {
   state: StudyState;
   at: string;
   runMs: number;
+  /** Time since the timer last started or resumed; missing from older servers. */
+  segmentMs?: number;
   todayMs: number;
   week: { date: string; ms: number }[];
   /** `open` is missing from older servers. */
