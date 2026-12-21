@@ -15,11 +15,13 @@ Demo mode uses a fresh database in a temp folder (nothing is written to `data/`)
 
 | Panel | Activity |
 | --- | --- |
-| ![Panel tab: 순공 timer and buttons](docs/screenshots/panel.jpg) | ![Activity tab: live sessions](docs/screenshots/activity.jpg) |
-| **Trackpad** | **Dashboard** |
-| ![Trackpad tab](docs/screenshots/trackpad.jpg) | ![Dashboard tab: clock and study strip](docs/screenshots/dashboard.jpg) |
-| **기록 (Study log)** | |
-| ![기록 tab: month calendar, streak, a day's runs as 10-minute blocks and its AI session](docs/screenshots/history.jpg) | |
+| ![Panel tab: 순공 timer with daily goal and break setting, and Mac quick actions](docs/screenshots/panel.jpg) | ![Activity tab: live sessions](docs/screenshots/activity.jpg) |
+| **Prompts (프롬프트)** | **Trackpad** |
+| ![Prompts tab: saved prompts to paste into the Mac](docs/screenshots/prompts.jpg) | ![Trackpad tab](docs/screenshots/trackpad.jpg) |
+| **기록 (Study log)** | **AI work log** |
+| ![기록 tab: month calendar with goal days, streak, a day's runs as 10-minute blocks and its AI session](docs/screenshots/history.jpg) | ![AI work log: the month's AI sessions as Markdown](docs/screenshots/worklog.jpg) |
+| **Dashboard** | |
+| ![Dashboard tab: clock and study strip with goal progress](docs/screenshots/dashboard.jpg) | |
 
 Screenshots come from `node scripts/screenshots.mjs` against a running demo (needs Playwright). Everything in them is fake data.
 
