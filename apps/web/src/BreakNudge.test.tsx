@@ -74,6 +74,21 @@ describe('break nudge', () => {
     expect(result.current.minutes).toBeNull();
   });
 
+  it('keeps later reminders when the interval changes after a dismissal', () => {
+    const { result, rerender } = renderHook(({ ms, after }) => useBreakNudge(ms, true, after), {
+      initialProps: { ms: 75 * MIN, after: 25 * MIN as number | null },
+    });
+    expect(result.current.minutes).toBe(75);
+    act(() => result.current.dismiss());
+    rerender({ ms: 80 * MIN, after: 50 * MIN });
+    expect(result.current.minutes).toBeNull();
+    rerender({ ms: 100 * MIN, after: 50 * MIN });
+    expect(result.current.minutes).toBe(100);
+    act(() => result.current.dismiss());
+    rerender({ ms: 150 * MIN, after: 50 * MIN });
+    expect(result.current.minutes).toBe(150);
+  });
+
   it('changes the interval from the timer card', async () => {
     const puts: unknown[] = [];
     let state: Record<string, unknown> = { ...idle, state: 'running', runMs: 30 * MIN, segmentMs: 30 * MIN, breakMs: 50 * MIN };

@@ -16,12 +16,15 @@ export function useBreakNudge(
   afterMs: number | null = BREAK_AFTER_MS,
 ): { minutes: number | null; dismiss: () => void } {
   const level = running && afterMs ? Math.floor(segmentMs / afterMs) : 0;
-  const [dismissed, setDismissed] = useState(0);
+  // Elapsed time of the reminder the user dismissed (ms), not its level, so changing the interval
+  // mid-stretch neither re-shows an old reminder nor hides later ones.
+  const dueMs = afterMs ? level * afterMs : 0;
+  const [dismissedMs, setDismissedMs] = useState(0);
 
   useEffect(() => {
-    if (level === 0) setDismissed(0);
+    if (level === 0) setDismissedMs(0);
   }, [level]);
 
-  const dismiss = useCallback(() => setDismissed(level), [level]);
-  return { minutes: level > dismissed && afterMs ? Math.round((level * afterMs) / 60_000) : null, dismiss };
+  const dismiss = useCallback(() => setDismissedMs(dueMs), [dueMs]);
+  return { minutes: level > 0 && dueMs > dismissedMs ? Math.round(dueMs / 60_000) : null, dismiss };
 }
