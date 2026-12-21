@@ -90,10 +90,30 @@ describe('studyReport', () => {
       todayMs: 0,
       week: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-1${i}`, ms: 0 })),
       ai: { todayMs: 0, sessions: 0, open: 0 },
+      goalMs: null,
     };
     const r = studyReport(s);
     expect(r.bestDay).toBeNull();
     expect(r.lines).toEqual(['지금: 쉬는 중', '오늘 순공 0분 · 지난 6일 평균 0분 (+0분)', '최근 7일 합계 0분 · 공부한 날 0일', '오늘 AI 세션 0분 (0회)']);
+  });
+});
+
+describe('studyReport with a daily goal', () => {
+  const base: StudySummary = {
+    state: 'idle',
+    at: '',
+    runMs: 0,
+    todayMs: 90 * 60_000,
+    week: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-1${i}`, ms: i === 6 ? 90 * 60_000 : 0 })),
+    ai: { todayMs: 0, sessions: 0, open: 0 },
+    goalMs: 120 * 60_000,
+  };
+
+  it('shows progress toward the goal, then 달성', () => {
+    const r = studyReport(base);
+    expect(r.goalMinutes).toBe(120);
+    expect(r.lines[2]).toBe('오늘 목표 2시간 0분 · 75% (남은 30분)');
+    expect(studyReport({ ...base, todayMs: 125 * 60_000 }).lines[2]).toBe('오늘 목표 2시간 0분 · 달성');
   });
 });
 

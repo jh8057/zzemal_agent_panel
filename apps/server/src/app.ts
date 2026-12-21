@@ -106,6 +106,14 @@ export function createApp(options: AppOptions = {}) {
     if (Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1 > MAX_HISTORY_DAYS) return c.json({ error: 'range_too_long' }, 400);
     return c.json(studyHistory(study, events, from, to, now()));
   });
+  // Daily 순공 goal: { minutes: 10..960 } sets it, { minutes: null } clears it. Answers with the new summary.
+  app.put('/api/study/goal', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { minutes?: unknown } | null;
+    const minutes = body?.minutes;
+    if (minutes !== null && typeof minutes !== 'number') return c.json({ error: 'bad_goal' }, 400);
+    if (!study.setGoal(minutes)) return c.json({ error: 'bad_goal' }, 400);
+    return c.json(studySummary());
+  });
   app.post('/api/study/:action', (c) => {
     const action = c.req.param('action');
     if (action === 'start') study.start();

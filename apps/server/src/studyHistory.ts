@@ -16,6 +16,8 @@ export type StudyHistory = {
   days: HistoryDay[];
   /** Days in a row with any 순공: `current` ends today (or yesterday when today has none yet). */
   streak: { current: number; longest: number };
+  /** The daily goal as set now (null when none); the calendar marks days that reached it. */
+  goalMs: number | null;
 };
 
 /** Longest range one request may ask for. */
@@ -76,7 +78,7 @@ export function studyHistory(study: StudyStore, events: EventStore, from: Date, 
       },
     });
   }
-  return { from: dateKey(start), to: dateKey(addDays(end, -1)), days, streak: streak(study, now) };
+  return { from: dateKey(start), to: dateKey(addDays(end, -1)), days, streak: streak(study, now), goalMs: study.goal() };
 }
 
 /** Current and longest run of consecutive days with any 순공, over all history. */

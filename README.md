@@ -11,7 +11,7 @@ npm install
 npm run demo   # builds, then serves the panel on http://localhost:8787 with made-up data
 ```
 
-Demo mode uses a fresh database in a temp folder (nothing is written to `data/`), fills it with a week of 순공 time, two finished AI sessions today and two declared AI sessions with titles and summaries on past days (for the 기록 tab), and keeps fake agent activity running. Open it on the iPad at `http://<mac-mini-lan-address>:8787`, or in any browser.
+Demo mode uses a fresh database in a temp folder (nothing is written to `data/`), fills it with a week of 순공 time, two finished AI sessions today and two declared AI sessions with titles and summaries on past days (for the 기록 tab), a 2-hour daily goal, and keeps fake agent activity running. Open it on the iPad at `http://<mac-mini-lan-address>:8787`, or in any browser.
 
 | Panel | Activity |
 | --- | --- |
@@ -130,6 +130,8 @@ On macOS, with `PANEL_PAIRING_CODE` set, input reaches the Mac through a small S
 ## Study mate (순공 timer)
 
 The Panel tab starts with a 순공 timer: 시작 starts a study run, 일시정지 pauses it (paused time does not count), 계속 resumes, 정지 ends the run. Under the clock a row of blocks fills one block per 10 minutes of the run (the current block fills as you go), and each time one fills a short "10분 달성", "20분 달성"… mark appears. The 기록 tab shows each past run with its 10-minute blocks too. The large clock shows the current run; under it are today's total study time and today's AI session time. Runs are stored in SQLite (`study_runs`, `study_segments` in the panel database), so a restart of the server keeps them, and the clock keeps ticking on the iPad between refreshes.
+
+**Daily goal.** Pick a 하루 목표 (1 to 6 hours, or 없음) on the timer card. A bar under today's total shows how far you are ("목표 2시간 · 75% · 남은 30분") and turns into "목표 2시간 달성" once you reach it. The 기록 calendar marks days that reached the goal with ✓ and counts them for the month (it uses the goal as set now). The goal is stored in the panel database (`study_settings`); `study_status` and `study_report` include it. API: `PUT /api/study/goal` with `{ "minutes": 120 }` (10 to 960) or `{ "minutes": null }` to clear it.
 
 AI session time is worked out from activity events: for each session (or each agent when an event has no session id), from the first to the last event, split wherever nothing happened for more than 10 minutes. Panel button presses are left out. The Dashboard shows a strip under the clock with today's 순공 (or the running clock), today's AI session time and count, and the last 7 days as small bars. API: `GET /api/study`, `POST /api/study/start|pause|stop`; "today" is the server's local day, and work that started before midnight counts for the part after it. Sessions an agent declares with `session_start` / `session_end` (see the panel MCP server) count from start to end.
 

@@ -68,6 +68,8 @@ export type StudySummary = {
   week: { date: string; ms: number }[];
   /** `open` is missing from older servers. */
   ai: { todayMs: number; sessions: number; open?: number };
+  /** Daily 순공 goal, null when none; missing from older servers. */
+  goalMs?: number | null;
 };
 export type StudyAction = 'start' | 'pause' | 'stop';
 
@@ -85,6 +87,13 @@ export async function fetchStudy(): Promise<StudySummary> {
 
 export async function studyAction(action: StudyAction): Promise<StudySummary> {
   return parseStudy(await fetch(`/api/study/${action}`, { method: 'POST' }));
+}
+
+/** Sets the daily 순공 goal in minutes, or clears it with null. */
+export async function setStudyGoal(minutes: number | null): Promise<StudySummary> {
+  return parseStudy(
+    await fetch('/api/study/goal', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ minutes }) }),
+  );
 }
 
 /** Sends the pairing code once; the server answers with a session cookie. */
@@ -107,7 +116,14 @@ export type HistoryDay = {
   runs: { start: string; end: string; ms: number }[];
   ai: { ms: number; sessions: number; declared: HistorySession[] };
 };
-export type StudyHistory = { from: string; to: string; days: HistoryDay[]; streak: { current: number; longest: number } };
+export type StudyHistory = {
+  from: string;
+  to: string;
+  days: HistoryDay[];
+  streak: { current: number; longest: number };
+  /** The daily goal as set now; missing from older servers. */
+  goalMs?: number | null;
+};
 
 /** Per-day 순공 and AI time, `from` and `to` as YYYY-MM-DD (inclusive). */
 export async function fetchHistory(from: string, to: string): Promise<StudyHistory> {

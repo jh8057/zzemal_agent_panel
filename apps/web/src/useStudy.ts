@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchStudy, studyAction, type StudyAction, type StudySummary } from './api';
+import { fetchStudy, setStudyGoal, studyAction, type StudyAction, type StudySummary } from './api';
 import { useNow } from './useNow';
 
-export type LiveStudy = StudySummary & { busy: boolean; error: string | null; act: (a: StudyAction) => Promise<void> };
+export type LiveStudy = StudySummary & {
+  busy: boolean;
+  error: string | null;
+  act: (a: StudyAction) => Promise<void>;
+  /** Sets the daily goal in minutes, or clears it with null. */
+  setGoal: (minutes: number | null) => Promise<void>;
+};
 
 /**
  * The 순공 timer and today's AI session time. Refreshes every `refreshMs`, and while running
@@ -34,11 +40,11 @@ export function useStudy(refreshMs = 30_000, refreshKey?: unknown): LiveStudy | 
     };
   }, [refreshMs, take, refreshKey]);
 
-  const act = useCallback(
-    async (a: StudyAction) => {
+  const send = useCallback(
+    async (call: () => Promise<StudySummary>) => {
       setBusy(true);
       try {
-        take(await studyAction(a));
+        take(await call());
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -47,15 +53,17 @@ export function useStudy(refreshMs = 30_000, refreshKey?: unknown): LiveStudy | 
     },
     [take],
   );
+  const act = useCallback((a: StudyAction) => send(() => studyAction(a)), [send]);
+  const setGoal = useCallback((minutes: number | null) => send(() => setStudyGoal(minutes)), [send]);
 
-  if (!data) return error ? { ...EMPTY, busy, error, act } : null;
+  if (!data) return error ? { ...EMPTY, busy, error, act, setGoal } : null;
   const { summary, fetchedAt } = data;
   const extra = summary.state === 'running' ? Math.max(0, now.getTime() - fetchedAt) : 0;
   const week = summary.week.map((d, i) => (i === summary.week.length - 1 ? { ...d, ms: d.ms + extra } : d));
-  return { ...summary, runMs: summary.runMs + extra, todayMs: summary.todayMs + extra, week, busy, error, act };
+  return { ...summary, runMs: summary.runMs + extra, todayMs: summary.todayMs + extra, week, busy, error, act, setGoal };
 }
 
-const EMPTY: StudySummary = { state: 'idle', at: '', runMs: 0, todayMs: 0, week: [], ai: { todayMs: 0, sessions: 0 } };
+const EMPTY: StudySummary = { state: 'idle', at: '', runMs: 0, todayMs: 0, week: [], ai: { todayMs: 0, sessions: 0 }, goalMs: null };
 
 const two = (n: number) => String(n).padStart(2, '0');
 
@@ -70,4 +78,10 @@ export function duration(ms: number) {
   const m = Math.floor(ms / 60_000);
   const h = Math.floor(m / 60);
   return h ? `${h}시간 ${m % 60}분` : `${m}분`;
+}
+
+/** Like `duration`, but whole hours drop the "0분": "2시간", "1시간 30분", "45분". For goals. */
+export function goalLabel(ms: number) {
+  const m = Math.floor(ms / 60_000);
+  return m >= 60 && m % 60 === 0 ? `${m / 60}시간` : duration(ms);
 }

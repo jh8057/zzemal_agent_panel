@@ -66,6 +66,27 @@ describe('HistoryTab', () => {
     expect(await screen.findByText('이날은 기록이 없어요.')).toBeInTheDocument();
   });
 
+  it('marks days that reached the daily goal and counts them', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      const body = { ...month(2026, 11, (_, d) => ({ ms: d === 17 ? 130 * MIN : d === 18 ? 60 * MIN : d === 19 ? 120 * MIN : 0 })), goalMs: 120 * MIN };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }));
+    render(<HistoryTab today={new Date(2026, 11, 19, 15)} />);
+    const stats = await screen.findByLabelText('이번 달 요약');
+    expect(stats).toHaveTextContent('목표 2시간 달성2일');
+    expect(screen.getByRole('gridcell', { name: '17일 2시간 10분 목표 달성' })).toHaveClass('goal-met');
+    expect(screen.getByRole('gridcell', { name: '19일 2시간 0분 목표 달성' })).toHaveClass('goal-met');
+    expect(screen.getByRole('gridcell', { name: '18일 1시간 0분' })).not.toHaveClass('goal-met');
+  });
+
+  it('shows no goal marks when no goal is set', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(month(2026, 11, (_, d) => ({ ms: d === 17 ? 300 * MIN : 0 }))), { status: 200 })));
+    render(<HistoryTab today={new Date(2026, 11, 19, 15)} />);
+    const stats = await screen.findByLabelText('이번 달 요약');
+    expect(stats).not.toHaveTextContent('목표');
+    expect(screen.getByRole('gridcell', { name: '17일 5시간 0분' })).not.toHaveClass('goal-met');
+  });
+
   it('says so when history cannot load', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
     render(<HistoryTab today={new Date(2026, 11, 19)} />);

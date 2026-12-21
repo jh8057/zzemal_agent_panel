@@ -1,8 +1,54 @@
+import type { CSSProperties } from 'react';
 import type { LiveStudy } from './useStudy';
-import { clock, duration } from './useStudy';
+import { clock, duration, goalLabel } from './useStudy';
 import { TenMinuteBlocks, useTenMinuteMark } from './TenMinutes';
 
 const STATE_LABEL = { idle: '대기', running: '순공 중', paused: '일시정지' } as const;
+
+/** Goals the card offers, in minutes. */
+export const GOAL_CHOICES = [60, 90, 120, 180, 240, 300, 360];
+
+/** Today's progress toward the daily goal, and a picker to set or clear it. */
+function StudyGoal({ study }: { study: LiveStudy }) {
+  const goal = study.goalMs ?? null;
+  const pct = goal ? Math.min(100, Math.floor((study.todayMs / goal) * 100)) : 0;
+  const done = goal !== null && study.todayMs >= goal;
+  return (
+    <div className={`study-goal${done ? ' done' : ''}`}>
+      {goal !== null && (
+        <>
+          <span
+            className="goal-bar"
+            role="progressbar"
+            aria-label="오늘 목표"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct}
+            style={{ '--pct': `${pct}%` } as CSSProperties}
+          />
+          <span className="goal-text">{done ? `목표 ${goalLabel(goal)} 달성` : `목표 ${goalLabel(goal)} · ${pct}% · 남은 ${duration(goal - study.todayMs)}`}</span>
+        </>
+      )}
+      <label className="goal-pick">
+        <span>하루 목표</span>
+        <select
+          value={goal === null ? '' : String(Math.round(goal / 60_000))}
+          disabled={study.busy}
+          onChange={(e) => void study.setGoal(e.target.value === '' ? null : Number(e.target.value))}
+        >
+          <option value="">없음</option>
+          {[...new Set([...GOAL_CHOICES, ...(goal ? [Math.round(goal / 60_000)] : [])])]
+            .sort((a, b) => a - b)
+            .map((m) => (
+              <option key={m} value={m}>
+                {goalLabel(m * 60_000)}
+              </option>
+            ))}
+        </select>
+      </label>
+    </div>
+  );
+}
 
 /** Start/pause/stop for the 순공 timer, with the current run and today's total. */
 export function StudyCard({ study }: { study: LiveStudy | null }) {
@@ -19,6 +65,7 @@ export function StudyCard({ study }: { study: LiveStudy | null }) {
       <p className="study-today">
         오늘 순공 <strong>{duration(study.todayMs)}</strong> · AI 세션 <strong>{duration(study.ai.todayMs)}</strong>
       </p>
+      <StudyGoal study={study} />
       <div className="study-actions">
         {state !== 'running' && (
           <button className="study-start" disabled={busy} onClick={() => void study.act('start')}>
