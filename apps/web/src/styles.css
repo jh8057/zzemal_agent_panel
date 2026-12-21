@@ -1198,7 +1198,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .worklog-close { margin-left: auto; width: 36px; height: 36px; border: 0; border-radius: 10px; background: var(--glass-2); color: var(--text); font-size: 20px; cursor: pointer; }
 .worklog-text {
   width: 100%;
-  min-height: 300px;
+  /* Short enough that 복사 and 파일로 저장 stay above the tab bar on an iPad in landscape. */
+  height: clamp(180px, 32vh, 420px);
   resize: vertical;
   padding: 12px 14px;
   border: 1px solid var(--line-2);

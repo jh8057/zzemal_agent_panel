@@ -27,11 +27,12 @@ await page.waitForTimeout(4000);
 for (const [label, file] of [
   ['패널', 'panel.jpg'],
   ['활동', 'activity.jpg'],
+  ['프롬프트', 'prompts.jpg'],
   ['트랙패드', 'trackpad.jpg'],
   ['대시보드', 'dashboard.jpg'],
   ['기록', 'history.jpg'],
 ]) {
-  await page.getByText(label, { exact: true }).click();
+  await page.getByRole('tab', { name: label }).click();
   await page.waitForTimeout(1500);
   if (file === 'history.jpg') {
     // Open yesterday, which the demo fills with a declared AI session (title and summary).
@@ -44,4 +45,9 @@ for (const [label, file] of [
   await page.screenshot({ path: new URL(file, out).pathname, type: 'jpeg', quality: 82 });
   console.log(`docs/screenshots/${file}`);
 }
+// The AI work log of this month, from the 기록 tab.
+await page.getByRole('button', { name: 'AI 작업 기록' }).click();
+await page.waitForTimeout(1200);
+await page.screenshot({ path: new URL('worklog.jpg', out).pathname, type: 'jpeg', quality: 82 });
+console.log('docs/screenshots/worklog.jpg');
 await browser.close();
