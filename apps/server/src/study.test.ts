@@ -151,6 +151,26 @@ describe('daily goal', () => {
   });
 });
 
+describe('break nudge setting', () => {
+  it('defaults to 50 minutes, can be changed or turned off, and is range-checked', async () => {
+    const c = clock(at(9));
+    const study = new StudyStore(':memory:', c.now);
+    const app = createApp({ now: c.now, events: new EventStore(':memory:', c.now), study, sweepMs: 0 });
+    const put = (body: unknown) =>
+      app.request('/api/study/break', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+    expect((await (await app.request('/api/study')).json()).breakMs).toBe(50 * MIN);
+    expect((await (await put({ minutes: 25 })).json()).breakMs).toBe(25 * MIN);
+    expect(study.breakAfter()).toBe(25 * MIN);
+    expect((await (await put({ minutes: 0 })).json()).breakMs).toBeNull();
+    expect((await put({ minutes: 5 })).status).toBe(400);
+    expect((await put({ minutes: 200 })).status).toBe(400);
+    expect((await put({ minutes: null })).status).toBe(400);
+    expect((await put({ minutes: 30.5 })).status).toBe(400);
+    expect(study.breakAfter()).toBeNull();
+  });
+});
+
 describe('study API', () => {
   it('runs the timer and reports AI time from today\'s activity', async () => {
     const c = clock(at(9));

@@ -120,6 +120,7 @@ describe('studyReport', () => {
       week: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-1${i}`, ms: 0 })),
       ai: { todayMs: 0, sessions: 0, open: 0 },
       goalMs: null,
+      breakMs: 50 * 60_000,
     };
     const r = studyReport(s);
     expect(r.bestDay).toBeNull();
@@ -137,6 +138,7 @@ describe('studyReport with a daily goal', () => {
     week: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-1${i}`, ms: i === 6 ? 90 * 60_000 : 0 })),
     ai: { todayMs: 0, sessions: 0, open: 0 },
     goalMs: 120 * 60_000,
+    breakMs: 50 * 60_000,
   };
 
   it('shows progress toward the goal, then 달성', () => {

@@ -119,6 +119,12 @@ export function createApp(options: AppOptions = {}) {
     if (!study.setGoal(minutes)) return c.json({ error: 'bad_goal' }, 400);
     return c.json(studySummary());
   });
+  // Break nudge: { minutes: 15..180 } after that much study without a pause, { minutes: 0 } turns it off.
+  app.put('/api/study/break', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { minutes?: unknown } | null;
+    if (typeof body?.minutes !== 'number' || !study.setBreakAfter(body.minutes)) return c.json({ error: 'bad_break' }, 400);
+    return c.json(studySummary());
+  });
   app.post('/api/study/:action', (c) => {
     const action = c.req.param('action');
     if (action === 'start') study.start();

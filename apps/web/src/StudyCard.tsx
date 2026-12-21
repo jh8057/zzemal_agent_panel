@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { LiveStudy } from './useStudy';
 import { clock, duration, goalLabel } from './useStudy';
 import { TenMinuteBlocks, useTenMinuteMark } from './TenMinutes';
+import { BREAK_AFTER_MS, BREAK_CHOICES } from './BreakNudge';
 
 const STATE_LABEL = { idle: '대기', running: '순공 중', paused: '일시정지' } as const;
 
@@ -13,6 +14,7 @@ function StudyGoal({ study }: { study: LiveStudy }) {
   const goal = study.goalMs ?? null;
   const pct = goal ? Math.min(100, Math.floor((study.todayMs / goal) * 100)) : 0;
   const done = goal !== null && study.todayMs >= goal;
+  const breakMin = study.breakMs === undefined ? BREAK_AFTER_MS / 60_000 : study.breakMs === null ? 0 : Math.round(study.breakMs / 60_000);
   return (
     <div className={`study-goal${done ? ' done' : ''}`}>
       {goal !== null && (
@@ -42,6 +44,22 @@ function StudyGoal({ study }: { study: LiveStudy }) {
             .map((m) => (
               <option key={m} value={m}>
                 {goalLabel(m * 60_000)}
+              </option>
+            ))}
+        </select>
+      </label>
+      <label className="goal-pick">
+        <span>쉬는 시간 알림</span>
+        <select
+          value={String(breakMin)}
+          disabled={study.busy}
+          onChange={(e) => void study.setBreak(Number(e.target.value))}
+        >
+          {[...new Set([...BREAK_CHOICES, breakMin])]
+            .sort((a, b) => a - b)
+            .map((m) => (
+              <option key={m} value={m}>
+                {m === 0 ? '끔' : `${m}분마다`}
               </option>
             ))}
         </select>
@@ -96,7 +114,7 @@ export function StudyCard({ study }: { study: LiveStudy | null }) {
       {study.breakNudge !== null && (
         <div className="break-nudge" role="region" aria-label="쉬는 시간 알림">
           <p>
-            <strong>{study.breakNudge}분</strong> 쉬지 않고 공부했어요. 5~10분 쉬고 오면 더 오래 갈 수 있어요.
+            <strong>{duration(study.breakNudge * 60_000)}</strong> 쉬지 않고 공부했어요. 5~10분 쉬고 오면 더 오래 갈 수 있어요.
           </p>
           <button className="break-pause" disabled={study.busy} onClick={() => void study.act('pause')}>
             쉬기

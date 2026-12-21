@@ -1,4 +1,4 @@
-import { render, renderHook, screen } from '@testing-library/react';
+import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -61,6 +61,40 @@ describe('break nudge', () => {
     await userEvent.click(screen.getByRole('button', { name: '쉬기' }));
     expect(posts).toEqual(['/api/study/pause']);
     expect(screen.queryByRole('region', { name: '쉬는 시간 알림' })).not.toBeInTheDocument();
+  });
+
+  it('follows the interval set, and never shows when turned off', () => {
+    const { result, rerender } = renderHook(({ ms, after }) => useBreakNudge(ms, true, after), {
+      initialProps: { ms: 30 * MIN, after: 25 * MIN as number | null },
+    });
+    expect(result.current.minutes).toBe(25);
+    rerender({ ms: 50 * MIN, after: 25 * MIN });
+    expect(result.current.minutes).toBe(50);
+    rerender({ ms: 300 * MIN, after: null });
+    expect(result.current.minutes).toBeNull();
+  });
+
+  it('changes the interval from the timer card', async () => {
+    const puts: unknown[] = [];
+    let state: Record<string, unknown> = { ...idle, state: 'running', runMs: 30 * MIN, segmentMs: 30 * MIN, breakMs: 50 * MIN };
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        expect(url).toBe('/api/study/break');
+        const { minutes } = JSON.parse(String(init.body)) as { minutes: number };
+        puts.push(minutes);
+        state = { ...state, breakMs: minutes ? minutes * MIN : null };
+      }
+      return json(state);
+    }));
+    render(<Card />);
+    const pick = await screen.findByRole('combobox', { name: '쉬는 시간 알림' });
+    expect(pick).toHaveValue('50');
+    expect(screen.queryByRole('region', { name: '쉬는 시간 알림' })).not.toBeInTheDocument();
+    await userEvent.selectOptions(pick, '25');
+    expect(await screen.findByRole('region', { name: '쉬는 시간 알림' })).toHaveTextContent('25분 쉬지 않고 공부했어요');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '쉬는 시간 알림' }), '0');
+    await waitFor(() => expect(screen.queryByRole('region', { name: '쉬는 시간 알림' })).not.toBeInTheDocument());
+    expect(puts).toEqual([25, 0]);
   });
 
   it('does not show for a long run that was paused recently', async () => {
