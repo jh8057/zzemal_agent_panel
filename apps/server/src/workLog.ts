@@ -26,7 +26,7 @@ export type WorkLog = {
 
 /**
  * AI work log for a date range, as Markdown to paste into a portfolio or a retro: totals, then each day with AI
- * time, listing the sessions agents declared (title, time, length, summary). Days without AI time are left out.
+ * time (and that day's 순공), listing the sessions agents declared (title, time, length, summary). Days without AI time are left out.
  */
 export function workLog(study: StudyStore, events: EventStore, from: Date, to: Date, now: Date): WorkLog {
   const { days } = studyHistory(study, events, from, to, now);
@@ -56,7 +56,8 @@ export function workLog(study: StudyStore, events: EventStore, from: Date, to: D
 function dayLines(d: HistoryDay): string[] {
   const [y, m, day] = d.date.split('-').map(Number);
   const weekday = WEEKDAYS[new Date(y, m - 1, day).getDay()];
-  const out = [`## ${d.date} (${weekday}) · AI ${duration(d.ai.ms)} · ${d.ai.sessions}회`];
+  // The day's 순공 next to its AI time, so a retro shows both; left out on days without study.
+  const out = [`## ${d.date} (${weekday}) · AI ${duration(d.ai.ms)} · ${d.ai.sessions}회${d.ms > 0 ? ` · 순공 ${duration(d.ms)}` : ''}`];
   if (d.ai.declared.length === 0) out.push('', '- 제목 없이 기록된 작업만 있어요.');
   else out.push('');
   for (const s of d.ai.declared) {

@@ -30,7 +30,7 @@ function seed(now: Date) {
 }
 
 describe('workLog', () => {
-  it('writes totals, then each day with AI time and its declared sessions', () => {
+  it('writes totals, then each day with AI time, its 순공 and its declared sessions', () => {
     const now = at(18, 12);
     const { events, study } = seed(now);
     const log = workLog(study, events, at(14, 0), at(18, 0), now);
@@ -43,7 +43,7 @@ describe('workLog', () => {
         '- 제목을 남긴 세션 2개',
         '- 같은 기간 순공 1시간 30분',
         '',
-        '## 2026-12-15 (화) · AI 1시간 10분 · 1회',
+        '## 2026-12-15 (화) · AI 1시간 10분 · 1회 · 순공 1시간 30분',
         '',
         '- **README 정리** · claude-code · 14:00–15:10 (1시간 10분)',
         '  - 설치 방법과 스크린샷 추가',
