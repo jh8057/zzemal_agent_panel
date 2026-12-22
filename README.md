@@ -113,6 +113,14 @@ The hooks POST to `POST /api/hooks/claude` (same bearer token as `/mcp`). Rows c
 
 Full tool outputs and file contents are not stored; requests and answers are kept up to 1500 characters. The panel always answers with an empty 200, so it only watches: it never blocks or changes a tool call, and if the panel is down Claude Code carries on. Calls to the panel's own `show_card` / `request_approval` are skipped because they already log themselves.
 
+## Codex activity (real data)
+
+Codex runs command hooks, not HTTP hooks, so each Codex hook runs [`scripts/codex-hook.mjs`](scripts/codex-hook.mjs), which reads the hook's JSON from stdin and POSTs it to `POST /api/hooks/codex` (same bearer token). It prints nothing and always exits 0, so a panel that is off never blocks Codex. It takes `PANEL_MCP_TOKEN` and `PORT` from its environment, else from the repo's `.env`; `PANEL_URL` overrides the address.
+
+To set it up, copy [`docs/codex-hooks.example.json`](docs/codex-hooks.example.json) to `~/.codex/hooks.json` (or merge its `hooks` block into an existing one), replace `/path/to/zzemal_agent_panel` with the real path, then open Codex, run `/hooks` and trust the new hooks. Codex asks again whenever the hook commands change.
+
+Rows are labelled `codex · <project folder>` and handled like Claude Code's, with these differences: file edits arrive as `apply_patch` and show the patched files ("App.tsx 고치기"); `PermissionRequest` logs "승인을 기다려요" (kind `notice`, **확인 필요**) in place of `Notification`; `Stop` carries the answer itself. Codex's hosted web search does not reach hooks, so it never shows as a step.
+
 ## Prompts (프롬프트 보관함)
 
 The 프롬프트 tab keeps prompts you send to AI often ("plan first", "review the diff", "run the tests and fix them"…) as cards. Click the input box on the Mac first (Claude Code in the terminal, a chat window), then on the iPad:

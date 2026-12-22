@@ -51,7 +51,7 @@ export type AppOptions = {
 };
 
 /** iPad routes that work before pairing. Hooks have their own bearer token. */
-const OPEN_ROUTES = new Set(['/api/health', '/api/pair', '/api/hooks/claude']);
+const OPEN_ROUTES = new Set(['/api/health', '/api/pair', '/api/hooks/claude', '/api/hooks/codex']);
 
 export type ActionResult = { buttonId: string; tool: string; card: ResultCard; durationMs: number };
 
@@ -67,8 +67,14 @@ export function createApp(options: AppOptions = {}) {
   const approvals = new Approvals(events, now);
   const cards = options.cards ?? new CardBus(now);
   const claudeHooks = new ClaudeHooks(events);
-  // Close Claude steps whose result never came, even while no hooks arrive.
-  if (options.sweepMs !== 0) setInterval(() => claudeHooks.sweep(), options.sweepMs ?? 60_000).unref?.();
+  const codexHooks = new ClaudeHooks(events, undefined, undefined, 'codex');
+  // Close steps whose result never came, even while no hooks arrive.
+  if (options.sweepMs !== 0) {
+    setInterval(() => {
+      claudeHooks.sweep();
+      codexHooks.sweep();
+    }, options.sweepMs ?? 60_000).unref?.();
+  }
   const authorized = (header: string | undefined) => !options.mcpToken || header === `Bearer ${options.mcpToken}`;
   const pairing = options.pairing ?? new Pairing(undefined);
   const prompts = options.prompts ?? new PromptStore(':memory:', now);
@@ -285,13 +291,17 @@ export function createApp(options: AppOptions = {}) {
 
   // Claude Code HTTP hooks (UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, Notification, Stop,
   // SessionEnd): each session's requests, steps and answers on the Activity tab. An empty 200 tells Claude Code "no decision", so the panel only watches and never blocks a tool.
-  app.post('/api/hooks/claude', async (c) => {
-    if (!authorized(c.req.header('authorization'))) return c.json({ error: 'unauthorized' }, 401);
-    const body = (await c.req.json().catch(() => undefined)) as HookInput | undefined;
-    if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'bad_json' }, 400);
-    await claudeHooks.handle(body);
-    return c.body(null, 200);
-  });
+  // Codex hooks (UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest, Stop, SessionEnd) come the same way
+  // through scripts/codex-hook.mjs, since Codex runs command hooks only.
+  for (const [path, hooks] of [['/api/hooks/claude', claudeHooks], ['/api/hooks/codex', codexHooks]] as const) {
+    app.post(path, async (c) => {
+      if (!authorized(c.req.header('authorization'))) return c.json({ error: 'unauthorized' }, 401);
+      const body = (await c.req.json().catch(() => undefined)) as HookInput | undefined;
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'bad_json' }, 400);
+      await hooks.handle(body);
+      return c.body(null, 200);
+    });
+  }
 
   app.get('/api/events', (c) => c.json({ events: events.list(Number(c.req.query('limit') ?? 50)) }));
 

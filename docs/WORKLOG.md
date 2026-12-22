@@ -100,3 +100,7 @@
 ## 2026-12-23 (owner asked, interactive)
 
 - Panel buttons: 집중 모드 (a Shortcut the owner will not use) replaced by 캘린더, GitHub replaced by Obsidian; new line icons `calendar` and `gem`. Trackpad: Spotlight (⌘Space) removed from the tab, the server allow list and the Swift helper. Starter prompts replaced by the seven the owner uses most (picked from recent conversations). Open: README screenshots still show the old buttons and prompts.
+
+## 2026-12-23 (owner asked, interactive, second PR)
+
+- Codex on the Activity tab: `POST /api/hooks/codex` and `scripts/codex-hook.mjs` (Codex has command hooks only); rows `codex · <folder>`, `apply_patch` shown as file edits, `PermissionRequest` as 확인 필요. Example config in `docs/codex-hooks.example.json`. Open: install into `~/.codex/hooks.json` and trust it in Codex `/hooks`; check with a real Codex session.
