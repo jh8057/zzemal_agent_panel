@@ -298,7 +298,12 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
     },
     async ({ session, summary: done, agent }) => {
       const s = study.endSession(session, done);
-      if (!s) return { content: [{ type: 'text', text: `No open AI session "${session}".` }], isError: true };
+      if (!s) {
+        // Name the sessions that are open, so the agent can retry with the right id (session_list has more).
+        const open = study.sessionsSince(now().toISOString()).filter((o) => o.ended === null);
+        const hint = open.length ? ` Open sessions: ${open.map((o) => `"${o.id}" (${o.title})`).join(', ')}.` : ' No session is open.';
+        return { content: [{ type: 'text', text: `No open AI session "${session}".${hint}` }], isError: true };
+      }
       const minutes = Math.floor((Date.parse(s.ended!) - Date.parse(s.started)) / MIN);
       cards.show({ agent, level: 'ok', title: `${agent}: AI 세션 끝 (${duration(minutes * MIN)})`, lines: [s.title, ...(done ? [done] : [])] });
       events.add({ agent, tool: 'session_end', input: s.title, status: 'ok', session: s.id, result: done ?? `AI 세션 ${duration(minutes * MIN)}` });
