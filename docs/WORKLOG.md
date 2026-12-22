@@ -104,3 +104,7 @@
 ## 2026-12-23 (owner asked, interactive, second PR)
 
 - Codex on the Activity tab: `POST /api/hooks/codex` and `scripts/codex-hook.mjs` (Codex has command hooks only); rows `codex · <folder>`, `apply_patch` shown as file edits, `PermissionRequest` as 확인 필요. Example config in `docs/codex-hooks.example.json`. Open: install into `~/.codex/hooks.json` and trust it in Codex `/hooks`; check with a real Codex session.
+
+## 2026-12-23 (nightly run, 02:05 KST)
+
+- R33 and R34 (PR #50): the Activity tab fits the screen (the 대화 heading had a -36px margin that put it under the approval cards; the whole page scrolled). 세션 and 대화 now scroll on their own; `scripts/check-activity-layout.mjs` checks iPad sizes in light and dark. README screenshots retaken. Open: the owner gave no screenshot, so the fix is from the demo; check on the real iPad.
