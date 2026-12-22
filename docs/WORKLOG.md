@@ -63,3 +63,11 @@
 - R17 (PR #31, nightly run): work log range buttons (month, this week, last week; Monday first). Open: nothing.
 - R18 (PR #32, stacked on #31): break nudge interval setting in `study_settings` (`break_minutes`, default 50, 0 = off), picker on the timer card. Open: nothing.
 - R19 (PR #33, stacked on #32): seven README screenshots retaken; the work log text box is capped at 32vh so its buttons clear the tab bar on an iPad in landscape. Open: nothing.
+
+## 2026-12-22 (extra run, 09:30 KST, owner asked)
+
+- Fixed the Codex finding on #32 (break reminder dismissal kept across an interval change) before #31 to #33 merged.
+- R20 (PR #35): `study_break` MCP tool. Open: nothing.
+- R21 (PR #36): day's 순공 in the AI work log headings. Open: nothing.
+- R22 (PR #37, stacked on #35): goal days of the last 7 in `study_report`. Open: merge #35 first.
+- PR #34 (routines, other thread) is open; these PRs do not touch its files.
