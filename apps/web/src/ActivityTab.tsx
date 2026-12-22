@@ -106,18 +106,25 @@ export function ActivityTab({ events, state, focusId = null }: Props) {
         </div>
       ) : (
         <div className="activity-body">
-          <section className="sessions" aria-label="세션">
-            {sessions.map((s) => (
-              <SessionCard key={s.group} s={s} now={now} />
-            ))}
+          {/* Each column scrolls on its own under its heading, so the page itself never scrolls (R33). */}
+          <section className="talk-col sessions-col" aria-label="세션">
+            <h2 className="section-title">
+              <span>세션</span>
+              <span className="section-count">{sessions.length}</span>
+            </h2>
+            <div className="sessions col-scroll">
+              {sessions.map((s) => (
+                <SessionCard key={s.group} s={s} now={now} />
+              ))}
+            </div>
           </section>
 
-          <section className="talk">
+          <section className="talk-col talk">
             <h2 className="section-title">
               <span>대화</span>
               <span className="section-count">{Math.min(turns.length, MAX_TURNS)}</span>
             </h2>
-            <ol className="feed" aria-label="대화">
+            <ol className="feed col-scroll" aria-label="대화">
               {turns.slice(0, MAX_TURNS).map((t) => (
                 <TurnCard key={t.key} t={t} now={now} />
               ))}

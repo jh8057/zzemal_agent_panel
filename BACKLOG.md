@@ -51,7 +51,8 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R30. (PR #45, first merged as #44 into the #43 branch) 순공 나무 (owner's pick after trying a test page, 2026-12-22): a 나무 tab with a 3D persimmon tree grown from the month's 순공, four leaves per 10 minutes and a 감 for each goal day, a new tree each month. Three.js, loaded only on that tab.
 - [x] R31. (PR #46) Small (fourth extra run 2026-12-22, owner asked; one PR per run from now on): the timer card shows 어제 50분 until today passes yesterday, then 어제보다 10분 더.
 - [x] R32. (PR #46) Small: `session_end` with an unknown id names the open sessions.
-- [ ] R33. Fix (owner reported, 2026-12-23): on the Activity tab the 대화 (conversation feed) and 실시간 (live) panels are sized wrong, the layers look broken. Reproduce on iPad sizes in portrait and landscape, light and dark, with `npm run demo` and `node scripts/screenshots.mjs`; make both panels fit the screen and scroll on their own, and add a test or screenshot check for it. Owner gave no screenshot: if the cause is unclear, note what was checked in the PR.
+- [x] R33. (PR #50) Fix (owner reported, 2026-12-23): on the Activity tab the 대화 (conversation feed) and 실시간 (live) panels are sized wrong, the layers look broken. Reproduce on iPad sizes in portrait and landscape, light and dark, with `npm run demo` and `node scripts/screenshots.mjs`; make both panels fit the screen and scroll on their own, and add a test or screenshot check for it. Owner gave no screenshot: if the cause is unclear, note what was checked in the PR.
+- [x] R34. (PR #50) Small (nightly run 2026-12-23): retake README screenshots with the new panel buttons and starter prompts.
 
 ## Phase 2 (needs the Mac mini)
 

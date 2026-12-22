@@ -55,6 +55,17 @@ describe('ActivityTab', () => {
     expect(source.closed).toBe(true);
   });
 
+  it('puts 세션 and 대화 in their own scrolling columns, each with a heading (R33)', () => {
+    render(<Live />);
+    const time = new Date().toISOString();
+    FakeEventSource.last!.emit('snapshot', [ev(2, { time, status: 'waiting_approval' }), ev(1, { time, status: 'ok' })]);
+    const sessions = screen.getByRole('region', { name: '세션' });
+    expect(within(sessions).getByRole('heading', { name: /세션/ })).toHaveTextContent('세션1');
+    expect(sessions.querySelector('.col-scroll')).toContainElement(screen.getByRole('article', { name: '세션 nightly-builder' }));
+    expect(screen.getByRole('heading', { name: /대화/ })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: '대화' })).toHaveClass('col-scroll');
+  });
+
   it('shows a Claude turn as request, summary and answer, never the raw command up front', async () => {
     render(<Live />);
     const claude = { agent: 'claude · my-app', session: 's1', time: new Date().toISOString() };
