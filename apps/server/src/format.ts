@@ -16,6 +16,13 @@ export function goalLabel(ms: number) {
   return m >= 60 && m % 60 === 0 ? `${m / 60}시간` : duration(ms);
 }
 
+/** "개발 1시간 5분 · 태그 없음 20분" from totals by activity tag, or null when nothing has a tag. Under a minute is left out. */
+export function tagLine(tags: { tag: string | null; ms: number }[]): string | null {
+  const shown = tags.filter((t) => t.ms >= MIN);
+  if (!shown.some((t) => t.tag !== null)) return null;
+  return shown.map((t) => `${t.tag ?? '태그 없음'} ${duration(t.ms)}`).join(' · ');
+}
+
 /** "09:05", local time of an ISO timestamp. */
 export function hm(iso: string) {
   const d = new Date(iso);

@@ -87,6 +87,35 @@ describe('HistoryTab', () => {
     expect(screen.getByRole('gridcell', { name: '17일 5시간 0분' })).not.toHaveClass('goal-met');
   });
 
+  it('shows time by activity tag for the week, the month, the day and each run', async () => {
+    const tags = [{ tag: '개발', ms: 60 * MIN }, { tag: null, ms: 30 * MIN }];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const dec = url.includes('2026-12-01');
+      const body = {
+        ...month(2026, dec ? 11 : 10, (_, d) =>
+          dec && d === 19
+            ? { ms: 90 * MIN, tags, runs: [{ start: iso(19, 9), end: iso(19, 10, 30), ms: 90 * MIN, tags }] }
+            : dec && d === 2
+              ? { ms: 120 * MIN, tags: [{ tag: '글쓰기', ms: 120 * MIN }] }
+              : {},
+        ),
+        week: { from: '2026-12-14', to: '2026-12-19', tags },
+      };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }));
+    render(<HistoryTab today={new Date(2026, 11, 19, 15)} />);
+    expect(await screen.findByRole('region', { name: '이번 주 활동' })).toHaveTextContent('개발1시간 0분태그 없음30분');
+    expect(screen.getByRole('region', { name: '12월 활동' })).toHaveTextContent('글쓰기2시간 0분개발1시간 0분태그 없음30분');
+    const detail = screen.getByRole('region', { name: '하루 기록' });
+    expect(detail).toHaveTextContent('개발 1시간 0분 · 태그 없음 30분');
+    expect(within(detail).getByRole('list', { name: '순공 회차' })).toHaveTextContent('09:00–10:30개발');
+
+    // This week belongs to the current month only.
+    await userEvent.click(screen.getByRole('button', { name: '이전 달' }));
+    expect(await screen.findByText('이날은 기록이 없어요.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '이번 주 활동' })).not.toBeInTheDocument();
+  });
+
   it('leaves out the daily average in a month without study', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(month(2026, 11)), { status: 200 })));
     render(<HistoryTab today={new Date(2026, 11, 19, 15)} />);

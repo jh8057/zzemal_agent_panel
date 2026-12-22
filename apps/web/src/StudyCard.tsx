@@ -3,6 +3,7 @@ import type { LiveStudy } from './useStudy';
 import { clock, duration, goalLabel } from './useStudy';
 import { useJustStarted } from './Effects';
 import { TenMinuteBlocks, useTenMinuteMark } from './TenMinutes';
+import { StudyTagPicker, StudyTagSelect, tagText } from './StudyTags';
 import { BREAK_AFTER_MS, BREAK_CHOICES } from './BreakNudge';
 
 const STATE_LABEL = { idle: '대기', running: '순공 중', paused: '일시정지' } as const;
@@ -111,6 +112,7 @@ export function StudyCard({ study }: { study: LiveStudy | null }) {
   const { state } = study;
   // The week ends with today, so yesterday is the one before it.
   const yesterday = study.week.length >= 2 ? vsYesterday(study.todayMs, study.week[study.week.length - 2].ms) : null;
+  const byTag = tagText(study.todayTags);
   return (
     <section className={`study-card study-${state}${started ? ' starting' : ''}`} aria-label="순공 타이머">
       <div className="study-head">
@@ -141,10 +143,12 @@ export function StudyCard({ study }: { study: LiveStudy | null }) {
           </button>
         </div>
       )}
+      <StudyTagPicker study={study} />
       <StudyActions study={study} />
       <p className="study-today">
         오늘 순공 <strong>{duration(study.todayMs)}</strong> · AI 세션 <strong>{duration(study.ai.todayMs)}</strong>
         {yesterday && <small className="study-vs"> · {yesterday}</small>}
+        {byTag && <small className="study-by-tag">{byTag}</small>}
       </p>
       <StudyGoal study={study} />
       {study.error && <p className="study-error" role="alert">{study.error}</p>}
@@ -162,7 +166,10 @@ export function StudyStrip({ study, mark = null }: { study: LiveStudy | null; ma
   return (
     <section className={`study-strip study-${study.state}${started ? ' starting' : ''}`} aria-label="스터디 메이트">
       <div className="strip-stat strip-study">
-        <span className="strip-label">{study.state === 'running' ? '순공 중' : '오늘 순공'}</span>
+        <span className="strip-label">
+          {study.state === 'running' ? '순공 중' : '오늘 순공'}
+          <StudyTagSelect study={study} />
+        </span>
         {mark !== null && (
           <span className="ten-mark" role="status" key={mark}>
             {mark}분 달성

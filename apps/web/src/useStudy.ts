@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchStudy, setStudyBreak, setStudyGoal, studyAction, type StudyAction, type StudySummary } from './api';
+import { addStudyTag, fetchStudy, pickStudyTag, removeStudyTag, setStudyBreak, setStudyGoal, studyAction, type StudyAction, type StudySummary, type TagTotal } from './api';
 import { useNow } from './useNow';
 import { BREAK_AFTER_MS, useBreakNudge } from './BreakNudge';
 
@@ -11,6 +11,11 @@ export type LiveStudy = StudySummary & {
   setGoal: (minutes: number | null) => Promise<void>;
   /** Sets the break nudge in minutes, or turns it off with 0. */
   setBreak: (minutes: number) => Promise<void>;
+  /** Picks the activity tag, or none with null. */
+  pickTag: (tag: string | null) => Promise<void>;
+  /** Adds a tag to the list. True when it worked, so the field can be cleared. */
+  addTag: (name: string) => Promise<boolean>;
+  removeTag: (name: string) => Promise<void>;
   /** Minutes without a pause when the break nudge should show (50, 100, …), else null. */
   breakNudge: number | null;
   /** Hides the break nudge until the next 50 minutes. Kept here so it survives the card unmounting on a tab switch. */
@@ -48,21 +53,27 @@ export function useStudy(refreshMs = 30_000, refreshKey?: unknown): LiveStudy | 
   }, [refreshMs, take, refreshKey]);
 
   const send = useCallback(
-    async (call: () => Promise<StudySummary>) => {
+    async (call: () => Promise<StudySummary>): Promise<boolean> => {
       setBusy(true);
       try {
         take(await call());
+        return true;
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
+        return false;
       } finally {
         setBusy(false);
       }
     },
     [take],
   );
-  const act = useCallback((a: StudyAction) => send(() => studyAction(a)), [send]);
-  const setGoal = useCallback((minutes: number | null) => send(() => setStudyGoal(minutes)), [send]);
-  const setBreak = useCallback((minutes: number) => send(() => setStudyBreak(minutes)), [send]);
+  const act = useCallback(async (a: StudyAction) => void (await send(() => studyAction(a))), [send]);
+  const setGoal = useCallback(async (minutes: number | null) => void (await send(() => setStudyGoal(minutes))), [send]);
+  const setBreak = useCallback(async (minutes: number) => void (await send(() => setStudyBreak(minutes))), [send]);
+  const pickTag = useCallback(async (tag: string | null) => void (await send(() => pickStudyTag(tag))), [send]);
+  const addTag = useCallback((name: string) => send(() => addStudyTag(name)), [send]);
+  const removeTag = useCallback(async (name: string) => void (await send(() => removeStudyTag(name))), [send]);
+  const calls = { act, setGoal, setBreak, pickTag, addTag, removeTag };
 
   const running = data?.summary.state === 'running';
   const extra = data && running ? Math.max(0, now.getTime() - data.fetchedAt) : 0;
@@ -70,7 +81,7 @@ export function useStudy(refreshMs = 30_000, refreshKey?: unknown): LiveStudy | 
   const breakMs = data?.summary.breakMs === undefined ? BREAK_AFTER_MS : data.summary.breakMs;
   const nudge = useBreakNudge(segmentMs, running, breakMs);
 
-  if (!data) return error ? { ...EMPTY, busy, error, act, setGoal, setBreak, breakNudge: null, dismissBreak: nudge.dismiss } : null;
+  if (!data) return error ? { ...EMPTY, busy, error, ...calls, breakNudge: null, dismissBreak: nudge.dismiss } : null;
   const { summary } = data;
   const week = summary.week.map((d, i) => (i === summary.week.length - 1 ? { ...d, ms: d.ms + extra } : d));
   return {
@@ -79,15 +90,20 @@ export function useStudy(refreshMs = 30_000, refreshKey?: unknown): LiveStudy | 
     segmentMs,
     todayMs: summary.todayMs + extra,
     week,
+    todayTags: withExtra(summary.todayTags ?? [], summary.tag ?? null, extra),
     busy,
     error,
-    act,
-    setGoal,
-    setBreak,
+    ...calls,
     breakMs,
     breakNudge: nudge.minutes,
     dismissBreak: nudge.dismiss,
   };
+}
+
+/** Adds the time counted since the last refresh to the running tag. */
+function withExtra(tags: TagTotal[], tag: string | null, extra: number): TagTotal[] {
+  if (extra === 0) return tags;
+  return tags.some((t) => t.tag === tag) ? tags.map((t) => (t.tag === tag ? { ...t, ms: t.ms + extra } : t)) : [...tags, { tag, ms: extra }];
 }
 
 const EMPTY: StudySummary = { state: 'idle', at: '', runMs: 0, todayMs: 0, week: [], ai: { todayMs: 0, sessions: 0 }, goalMs: null };

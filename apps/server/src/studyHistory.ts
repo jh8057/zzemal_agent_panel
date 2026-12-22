@@ -1,7 +1,8 @@
 import type { EventStore } from './events.js';
-import { addDays, AI_LOOKBACK_MS, AI_SESSION_MAX_MS, aiSpans, dateKey, overlap, startOfDay, type AiSession, type StudyStore } from './study.js';
+import { addDays, AI_LOOKBACK_MS, AI_SESSION_MAX_MS, aiSpans, dateKey, overlap, startOfDay, tagTotals, type AiSession, type StudyStore, type TagTotal } from './study.js';
 
-export type HistoryRun = { start: string; end: string; ms: number };
+/** `tags`: the run's 순공 by activity tag (more than one when the tag was switched while running). */
+export type HistoryRun = { start: string; end: string; ms: number; tags: TagTotal[] };
 export type HistorySession = { id: string; agent: string; title: string; started: string; ended: string | null; summary: string | null };
 /** A stretch of time inside one day. */
 export type Span = { start: string; end: string };
@@ -11,6 +12,8 @@ export type HistoryDay = {
   start: string;
   /** 순공 that day (runs clipped to the day). */
   ms: number;
+  /** The same by activity tag, longest first, time without a tag last. */
+  tags: TagTotal[];
   runs: HistoryRun[];
   ai: { ms: number; sessions: number; declared: HistorySession[] };
   /** When 순공 was really running (pauses left out) and when AI sessions were open, for the 10-minute day grid. */
@@ -22,6 +25,8 @@ export type StudyHistory = {
   days: HistoryDay[];
   /** Days in a row with any 순공: `current` ends today (or yesterday when today has none yet). */
   streak: { current: number; longest: number };
+  /** This week so far (Monday to today) by activity tag, whatever range was asked for. */
+  week: { from: string; to: string; tags: TagTotal[] };
   /** The daily goal as set now (null when none); the calendar marks days that reached it. */
   goalMs: number | null;
 };
@@ -58,7 +63,7 @@ export function studyHistory(study: StudyStore, events: EventStore, from: Date, 
     const a = day.getTime();
     const b = Math.min(next.getTime(), now.getTime());
     const studySpans: Span[] = [];
-    const runs = new Map<number, { start: number; end: number; ms: number }>();
+    const runs = new Map<number, { start: number; end: number; ms: number; parts: TagTotal[] }>();
     for (const s of segments) {
       const ms = overlap(s.start, s.end, a, b);
       if (ms <= 0) continue;
@@ -68,7 +73,8 @@ export function studyHistory(study: StudyStore, events: EventStore, from: Date, 
       if (r) {
         r.end = Math.max(r.end, clipped.end);
         r.ms += ms;
-      } else runs.set(s.run, { ...clipped, ms });
+        r.parts.push({ tag: s.tag, ms });
+      } else runs.set(s.run, { ...clipped, ms, parts: [{ tag: s.tag, ms }] });
     }
     const dayRuns = [...runs.values()].sort((x, y) => x.start - y.start);
     // An open session counts until now, at most AI_SESSION_MAX_MS after it started (as in aiSpans).
@@ -81,7 +87,8 @@ export function studyHistory(study: StudyStore, events: EventStore, from: Date, 
       date: dateKey(day),
       start: day.toISOString(),
       ms: dayRuns.reduce((sum, r) => sum + r.ms, 0),
-      runs: dayRuns.map((r) => ({ start: new Date(r.start).toISOString(), end: new Date(r.end).toISOString(), ms: r.ms })),
+      tags: tagTotals(dayRuns.flatMap((r) => r.parts)),
+      runs: dayRuns.map((r) => ({ start: new Date(r.start).toISOString(), end: new Date(r.end).toISOString(), ms: r.ms, tags: tagTotals(r.parts) })),
       ai: {
         ms: ai.spans.reduce((sum, s) => sum + s.end - s.start, 0),
         sessions: ai.sessions,
@@ -90,7 +97,15 @@ export function studyHistory(study: StudyStore, events: EventStore, from: Date, 
       spans: { study: studySpans, ai: ai.spans.map(iso) },
     });
   }
-  return { from: dateKey(start), to: dateKey(addDays(end, -1)), days, streak: streak(study, now), goalMs: study.goal() };
+  return { from: dateKey(start), to: dateKey(addDays(end, -1)), days, streak: streak(study, now), week: weekTags(study, now), goalMs: study.goal() };
+}
+
+/** This week's 순공 by tag, from Monday (as in the AI work log's 이번 주) to now. */
+function weekTags(study: StudyStore, now: Date): StudyHistory['week'] {
+  const today = startOfDay(now);
+  const from = addDays(today, -((today.getDay() + 6) % 7));
+  const parts = study.segments(from, addDays(today, 1)).map((s) => ({ tag: s.tag, ms: overlap(s.start, s.end, from.getTime(), now.getTime()) }));
+  return { from: dateKey(from), to: dateKey(today), tags: tagTotals(parts) };
 }
 
 /** Current and longest run of consecutive days with any 순공, over all history. */
