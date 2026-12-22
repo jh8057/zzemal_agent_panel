@@ -82,7 +82,7 @@ let KEYS: [String: CGKeyCode] = [
 let SHORTCUTS: [String: (CGKeyCode, CGEventFlags)] = [
   "cmd+c": (8, .maskCommand), "cmd+v": (9, .maskCommand), "cmd+x": (7, .maskCommand),
   "cmd+z": (6, .maskCommand), "cmd+shift+z": (6, [.maskCommand, .maskShift]), "cmd+a": (0, .maskCommand),
-  "cmd+tab": (48, .maskCommand), "cmd+space": (49, .maskCommand), "cmd+w": (13, .maskCommand),
+  "cmd+tab": (48, .maskCommand), "cmd+w": (13, .maskCommand),
 ]
 
 // Ask macOS for Accessibility permission (shows the system prompt the first time).

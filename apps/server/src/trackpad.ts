@@ -5,7 +5,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 /** Keys the iPad may send on their own (no free key codes). */
 export const KEYS = ['enter', 'backspace', 'tab', 'escape', 'space', 'up', 'down', 'left', 'right'] as const;
 /** Shortcuts the iPad may send. Kept to a fixed list on purpose. */
-export const SHORTCUTS = ['cmd+c', 'cmd+v', 'cmd+x', 'cmd+z', 'cmd+shift+z', 'cmd+a', 'cmd+tab', 'cmd+space', 'cmd+w'] as const;
+export const SHORTCUTS = ['cmd+c', 'cmd+v', 'cmd+x', 'cmd+z', 'cmd+shift+z', 'cmd+a', 'cmd+tab', 'cmd+w'] as const;
 
 export type Key = (typeof KEYS)[number];
 export type Shortcut = (typeof SHORTCUTS)[number];

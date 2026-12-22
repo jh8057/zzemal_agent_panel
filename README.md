@@ -50,7 +50,7 @@ Vite + React + TypeScript (PWA) · Node + Hono · official MCP TypeScript SDK ·
 
 ## Panel buttons and MCP servers
 
-The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.json). Each button runs exactly one MCP tool, written `server/tool`, with fixed `args` from config; the iPad never sends arguments of its own. `GET /api/panel` lists the buttons and `POST /api/actions/:id` runs one and returns a result card (`title`, `status`, `lines`) built from the tool's text output. `icon` is a line icon by name (`moon`, `music`, `code`, `terminal`, `note`, `spark`, `branch`, `globe`, `power`) or any emoji.
+The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.json). Each button runs exactly one MCP tool, written `server/tool`, with fixed `args` from config; the iPad never sends arguments of its own. `GET /api/panel` lists the buttons and `POST /api/actions/:id` runs one and returns a result card (`title`, `status`, `lines`) built from the tool's text output. `icon` is a line icon by name (`moon`, `music`, `code`, `terminal`, `note`, `spark`, `branch`, `globe`, `power`, `calendar`, `gem`) or any emoji.
 
 `servers` says how to reach each MCP server and what buttons may do there:
 
@@ -64,7 +64,7 @@ The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.jso
 - `allow` is the allow list: a button may only use a tool listed here, checked when the config loads and again on every call.
 - `risky` tools need a confirm step: the iPad shows a confirm card, and the server answers `409 needsConfirm` until the call carries `{ "confirm": true }`. Tools that declare the MCP `destructiveHint` annotation are treated as risky too.
 - A stdio server (`command`, `args`) is started on first use and stopped when the panel server stops. It gets only `PATH`, `HOME` and the variables named in `env`; put their values in `.env`, never in config.
-- `builtin: "mac-actions"` opens things on the Mac without any AI in the loop: tools `open_url`, `open_app` and `run_shortcut` (a macOS Shortcut). Each takes a **name** from the server's `targets` (`urls`, `apps`, `shortcuts`), never a raw URL, path or command, so neither a button nor an agent can open anything that is not listed. URLs must be `http(s)`. On macOS the panel runs `/usr/bin/open <url>`, `/usr/bin/open -a <app>` or `/usr/bin/shortcuts run <name>` with the configured value as a single argument and no shell. It does so only with `PANEL_PAIRING_CODE` set; without it, on other systems, in `npm run demo`, or with `MAC_EXECUTOR=fake`, a fake executor records the press and the card says why nothing happened. Shortcuts named in config (for example `집중 모드 켜기`) must exist in the Shortcuts app.
+- `builtin: "mac-actions"` opens things on the Mac without any AI in the loop: tools `open_url`, `open_app` and `run_shortcut` (a macOS Shortcut). Each takes a **name** from the server's `targets` (`urls`, `apps`, `shortcuts`), never a raw URL, path or command, so neither a button nor an agent can open anything that is not listed. URLs must be `http(s)`. On macOS the panel runs `/usr/bin/open <url>`, `/usr/bin/open -a <app>` or `/usr/bin/shortcuts run <name>` with the configured value as a single argument and no shell. It does so only with `PANEL_PAIRING_CODE` set; without it, on other systems, in `npm run demo`, or with `MAC_EXECUTOR=fake`, a fake executor records the press and the card says why nothing happened. Shortcuts named in config must exist in the Shortcuts app.
 
 ## Activity
 
@@ -140,7 +140,7 @@ API: `GET /api/routines`, `POST /api/routines` and `PUT /api/routines/:id` (`{ t
 
 ## Trackpad
 
-The Trackpad tab turns the iPad into a mouse and keyboard for the Mac: one finger moves the pointer, a quick tap clicks, two fingers scroll, a two-finger tap right-clicks. A text field sends typed text, and two rows of buttons send a fixed set of keys (esc, tab, backspace, return, space, arrows) and shortcuts (copy, paste, cut, undo, redo, select all, app switcher, Spotlight, close window).
+The Trackpad tab turns the iPad into a mouse and keyboard for the Mac: one finger moves the pointer, a quick tap clicks, two fingers scroll, a two-finger tap right-clicks. A text field sends typed text, and two rows of buttons send a fixed set of keys (esc, tab, backspace, return, space, arrows) and shortcuts (copy, paste, cut, undo, redo, select all, app switcher, close window). Spotlight (⌘Space) is left out on purpose, so the tab cannot open Spotlight to launch other apps.
 
 Input goes over a WebSocket at `/api/trackpad`, opened only while the tab is on screen. The server accepts only those message types, with pointer moves clamped and text limited to 200 printable characters; it refuses connections from pages on other sites and, with pairing on, from unpaired devices.
 

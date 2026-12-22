@@ -96,3 +96,7 @@
 
 - First run under the new rules: one PR to main per run, no PR notifications, big features go to new threads.
 - R31 and R32 (PR #46): yesterday comparison on the timer card; `session_end` names open sessions on a wrong id. Open: nothing.
+
+## 2026-12-23 (owner asked, interactive)
+
+- Panel buttons: 집중 모드 (a Shortcut the owner will not use) replaced by 캘린더, GitHub replaced by Obsidian; new line icons `calendar` and `gem`. Trackpad: Spotlight (⌘Space) removed from the tab, the server allow list and the Swift helper. Starter prompts replaced by the seven the owner uses most (picked from recent conversations). Open: README screenshots still show the old buttons and prompts.

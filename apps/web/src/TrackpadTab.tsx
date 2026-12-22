@@ -28,7 +28,6 @@ const SHORTCUTS: { combo: string; label: string }[] = [
   { combo: 'cmd+shift+z', label: '다시 실행' },
   { combo: 'cmd+a', label: '전체 선택' },
   { combo: 'cmd+tab', label: '앱 전환' },
-  { combo: 'cmd+space', label: 'Spotlight' },
   { combo: 'cmd+w', label: '창 닫기' },
 ];
 

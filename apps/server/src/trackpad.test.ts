@@ -28,6 +28,7 @@ describe('parseInput', () => {
       { t: 'text', text: 'rm -rf /\n' },
       { t: 'key', key: 'f12' },
       { t: 'shortcut', combo: 'cmd+q' },
+      { t: 'shortcut', combo: 'cmd+space' },
       { t: 'shell', cmd: 'ls' },
     ]) {
       expect(parseInput(bad)).toBeNull();
