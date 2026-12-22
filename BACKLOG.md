@@ -43,6 +43,8 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R22. (PR #37, stacked on #35) Small: `study_report` says how many of the last 7 days reached the daily goal (`goalDays`).
 - [x] R24. (PR #38) Small (second extra run 2026-12-22, owner asked; R23 is the routines PR #34): `study_history` MCP tool, 순공 and AI time per day for agents.
 - [x] R25. (PR #39) Small: 공부한 날 on the 기록 tab shows the average per day studied.
+- [x] R26. (PR #40, stacked on #38) Cleanup (third extra run 2026-12-22, owner asked; server only while the panel redesign is open): one `weekday()` in the server's `format.ts`.
+- [x] R27. (PR #41, stacked on #40) Small: `session_list` MCP tool, open AI sessions (stale ones marked) and those ended today.
 
 ## Phase 2 (needs the Mac mini)
 
