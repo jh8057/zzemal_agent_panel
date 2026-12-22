@@ -46,6 +46,15 @@ describe('effects', () => {
     expect(container.querySelector('.stamp, .pieces')).toBeNull();
   });
 
+  it('stamps the +N counter once the run is longer than the blocks drawn', () => {
+    const { container, rerender } = render(<TenMinuteBlocks ms={180 * MIN} live stamp label="회차" />);
+    expect(container.querySelectorAll('.ten-block.stamp')).toHaveLength(1);
+    expect(container.querySelector('.ten-more.stamp')).toBeNull();
+    rerender(<TenMinuteBlocks ms={190 * MIN} live stamp label="회차" />);
+    expect(container.querySelector('.ten-block.stamp')).toBeNull();
+    expect(container.querySelector('.ten-more.stamp')).toHaveTextContent('+2');
+  });
+
   it('stamps the current cell on the dashboard as ten minutes are reached, then clears it', () => {
     vi.setSystemTime(new Date(2026, 11, 15, 9, 34));
     const day = {

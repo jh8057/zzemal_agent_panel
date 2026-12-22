@@ -23,7 +23,13 @@ export function TenMinuteBlocks({ ms, live = false, stamp = false, label }: { ms
           {stamp && i === full - 1 && <StampPieces />}
         </span>
       ))}
-      {more > 0 && <span className="ten-more">+{more}</span>}
+      {more > 0 && (
+        // Past the last drawn block the counter stands in for the newest one.
+        <span className={stamp && full > count ? 'ten-more stamp' : 'ten-more'}>
+          +{more}
+          {stamp && full > count && <StampPieces />}
+        </span>
+      )}
     </span>
   );
 }

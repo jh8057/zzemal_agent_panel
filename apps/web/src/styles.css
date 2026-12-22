@@ -785,7 +785,8 @@ input, textarea, select { -webkit-user-select: text; user-select: text; }
 @keyframes spread { from { transform: scale(0); } }
 
 /* Ten minutes reached: the cell is stamped and small pieces fly out. */
-.cell.stamp, .ten-block.stamp { z-index: 2; overflow: visible; animation: stamp 0.5s var(--ease) both; }
+.ten-more { position: relative; }
+.cell.stamp, .ten-block.stamp, .ten-more.stamp { z-index: 2; overflow: visible; animation: stamp 0.5s var(--ease) both; }
 .cell.stamp .cell-study { border-radius: 4px; }
 .pieces { position: absolute; left: 50%; top: 50%; pointer-events: none; }
 .pieces i { position: absolute; left: -5px; right: auto; top: -5px; width: 10px; height: 10px; border-radius: 3px; background: var(--study); opacity: 0; animation: piece 0.8s 0.1s cubic-bezier(0.2, 0.6, 0.45, 1); }
