@@ -162,17 +162,27 @@ describe('studyReport with a daily goal', () => {
     runMs: 0,
     segmentMs: 0,
     todayMs: 90 * 60_000,
-    week: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-1${i}`, ms: i === 6 ? 90 * 60_000 : 0 })),
+    // Two earlier days reached 2 hours; today has 90 minutes.
+    week: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-1${i}`, ms: i === 6 ? 90 * 60_000 : i === 1 || i === 3 ? 120 * 60_000 : 0 })),
     ai: { todayMs: 0, sessions: 0, open: 0 },
     goalMs: 120 * 60_000,
     breakMs: 50 * 60_000,
   };
 
-  it('shows progress toward the goal, then 달성', () => {
+  it('shows progress toward the goal, then 달성, with the goal days of the last 7', () => {
     const r = studyReport(base);
-    expect(r.goalMinutes).toBe(120);
-    expect(r.lines[2]).toBe('오늘 목표 2시간 · 75% (남은 30분)');
-    expect(studyReport({ ...base, todayMs: 125 * 60_000 }).lines[2]).toBe('오늘 목표 2시간 · 달성');
+    expect(r).toMatchObject({ goalMinutes: 120, goalDays: 2 });
+    expect(r.lines[2]).toBe('오늘 목표 2시간 · 75% (남은 30분) · 최근 7일 중 2일 달성');
+    const week = base.week.map((d, i) => (i === 6 ? { ...d, ms: 125 * 60_000 } : d));
+    const done = studyReport({ ...base, todayMs: 125 * 60_000, week });
+    expect(done.goalDays).toBe(3);
+    expect(done.lines[2]).toBe('오늘 목표 2시간 · 달성 · 최근 7일 중 3일 달성');
+  });
+
+  it('has no goal days without a goal', () => {
+    const r = studyReport({ ...base, goalMs: null });
+    expect(r.goalDays).toBeNull();
+    expect(r.lines.join('\n')).not.toContain('목표');
   });
 });
 

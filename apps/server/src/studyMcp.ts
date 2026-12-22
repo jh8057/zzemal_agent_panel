@@ -33,6 +33,8 @@ export type StudyReport = {
   ai: { minutes: number; sessions: number };
   /** Daily goal, null when none is set. */
   goalMinutes: number | null;
+  /** Days of the last 7 (today included) that reached the goal as set now; null without a goal. */
+  goalDays: number | null;
   lines: string[];
 };
 
@@ -51,9 +53,12 @@ export function studyReport(s: StudySummary): StudyReport {
     `최근 7일 합계 ${duration(weekMs)} · 공부한 날 ${s.week.filter((d) => d.ms > 0).length}일${best ? ` · 가장 많이 한 날 ${best.date} ${duration(best.ms)}` : ''}`,
     `오늘 AI 세션 ${duration(s.ai.todayMs)} (${s.ai.sessions}회${s.ai.open ? `, 진행 중 ${s.ai.open}` : ''})`,
   ];
-  if (s.goalMs) {
-    const pct = Math.floor((s.todayMs / s.goalMs) * 100);
-    lines.splice(2, 0, `오늘 목표 ${goalLabel(s.goalMs)} · ${s.todayMs >= s.goalMs ? '달성' : `${pct}% (남은 ${duration(s.goalMs - s.todayMs)})`}`);
+  const goalMs = s.goalMs;
+  const goalDays = goalMs ? s.week.filter((d) => d.ms >= goalMs).length : null;
+  if (goalMs) {
+    const pct = Math.floor((s.todayMs / goalMs) * 100);
+    const today = s.todayMs >= goalMs ? '달성' : `${pct}% (남은 ${duration(goalMs - s.todayMs)})`;
+    lines.splice(2, 0, `오늘 목표 ${goalLabel(goalMs)} · ${today} · 최근 7일 중 ${goalDays}일 달성`);
   }
   return {
     state: s.state,
@@ -65,6 +70,7 @@ export function studyReport(s: StudySummary): StudyReport {
     studyDays: s.week.filter((d) => d.ms > 0).length,
     ai: { minutes: minutes(s.ai.todayMs), sessions: s.ai.sessions },
     goalMinutes: s.goalMs === null ? null : minutes(s.goalMs),
+    goalDays,
     lines,
   };
 }
@@ -270,6 +276,7 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
         studyDays: z.number(),
         ai: z.object({ minutes: z.number(), sessions: z.number() }),
         goalMinutes: z.number().nullable(),
+        goalDays: z.number().nullable(),
         lines: z.array(z.string()),
       },
       annotations: { readOnlyHint: true },
