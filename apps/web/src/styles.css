@@ -511,6 +511,7 @@ input, textarea, select { -webkit-user-select: text; user-select: text; }
 .pulse { width: 10px; height: 10px; border-radius: 3px; background: var(--muted); }
 .stream-live .pulse { background: var(--ai); animation: breathe 2s ease-in-out infinite; }
 .stream-reconnecting { color: var(--bad); }
+.stream-wait { margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: var(--wait); color: var(--on-wait); font-weight: 700; }
 .stream-reconnecting .pulse { background: var(--bad); }
 
 .approvals { display: grid; gap: 12px; margin-bottom: var(--gap); }
