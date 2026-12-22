@@ -1,9 +1,7 @@
 import type { EventStore } from './events.js';
-import { duration, hm } from './format.js';
+import { duration, hm, weekday } from './format.js';
 import { addDays, AI_LOOKBACK_MS, AI_SESSION_MAX_MS, aiTime, dateKey, startOfDay, type AiSession, type StudyStore } from './study.js';
 import { MAX_HISTORY_DAYS, parseDate, studyHistory, type HistoryDay } from './studyHistory.js';
-
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 /** Keeps agent-written text on one Markdown line and stops it from opening headings, lists or links. */
 function oneLine(s: string) {
@@ -54,10 +52,8 @@ export function workLog(study: StudyStore, events: EventStore, from: Date, to: D
 }
 
 function dayLines(d: HistoryDay): string[] {
-  const [y, m, day] = d.date.split('-').map(Number);
-  const weekday = WEEKDAYS[new Date(y, m - 1, day).getDay()];
   // The day's 순공 next to its AI time, so a retro shows both; left out on days without study.
-  const out = [`## ${d.date} (${weekday}) · AI ${duration(d.ai.ms)} · ${d.ai.sessions}회${d.ms > 0 ? ` · 순공 ${duration(d.ms)}` : ''}`];
+  const out = [`## ${d.date} (${weekday(d.date)}) · AI ${duration(d.ai.ms)} · ${d.ai.sessions}회${d.ms > 0 ? ` · 순공 ${duration(d.ms)}` : ''}`];
   if (d.ai.declared.length === 0) out.push('', '- 제목 없이 기록된 작업만 있어요.');
   else out.push('');
   for (const s of d.ai.declared) {
