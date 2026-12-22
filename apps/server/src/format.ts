@@ -21,3 +21,11 @@ export function hm(iso: string) {
   const d = new Date(iso);
   return `${two(d.getHours())}:${two(d.getMinutes())}`;
 }
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+/** "화", the weekday of a YYYY-MM-DD day key (local date). */
+export function weekday(date: string) {
+  const [y, m, d] = date.split('-').map(Number);
+  return WEEKDAYS[new Date(y, m - 1, d).getDay()];
+}

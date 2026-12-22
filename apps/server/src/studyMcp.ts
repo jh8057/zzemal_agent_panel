@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { CardBus } from './cards.js';
 import type { EventStore } from './events.js';
-import { duration, goalLabel } from './format.js';
+import { duration, goalLabel, weekday } from './format.js';
 import { BREAK_MAX_MINUTES, BREAK_MIN_MINUTES, GOAL_MAX_MINUTES, GOAL_MIN_MINUTES, type StudyStore, type StudySummary } from './study.js';
 import { studyHistory, type StudyHistory } from './studyHistory.js';
 import { lastDays, parseRange, workLog } from './workLog.js';
@@ -76,8 +76,6 @@ export function studyReport(s: StudySummary): StudyReport {
   };
 }
 
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-
 export type HistoryReport = {
   from: string;
   to: string;
@@ -106,10 +104,8 @@ export function historyReport(h: StudyHistory): HistoryReport {
   ];
   for (const d of h.days) {
     if (d.ms === 0 && d.ai.ms === 0) continue;
-    const [y, m, day] = d.date.split('-').map(Number);
-    const weekday = WEEKDAYS[new Date(y, m - 1, day).getDay()];
     const ai = d.ai.ms > 0 ? ` · AI ${duration(d.ai.ms)}` : '';
-    lines.push(`${d.date.slice(5)} (${weekday}) 순공 ${duration(d.ms)}${d.runs.length ? ` (${d.runs.length}회)` : ''}${ai}${met(d.ms) ? ' ✓' : ''}`);
+    lines.push(`${d.date.slice(5)} (${weekday(d.date)}) 순공 ${duration(d.ms)}${d.runs.length ? ` (${d.runs.length}회)` : ''}${ai}${met(d.ms) ? ' ✓' : ''}`);
   }
   return {
     from: h.from,
