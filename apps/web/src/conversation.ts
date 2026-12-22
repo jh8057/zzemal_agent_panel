@@ -135,7 +135,8 @@ export const WORK_LABEL: Record<WorkKind, string> = {
   other: '기타',
 };
 
-const EDIT = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+// apply_patch is how Codex edits files.
+const EDIT = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'apply_patch']);
 const EXPLORE = new Set(['Read', 'Grep', 'Glob', 'LS', 'NotebookRead']);
 
 export function workKind(tool: string): WorkKind {
@@ -143,7 +144,7 @@ export function workKind(tool: string): WorkKind {
   if (EXPLORE.has(tool)) return 'explore';
   if (tool === 'Bash' || tool === 'BashOutput' || tool === 'KillShell') return 'command';
   if (tool === 'WebSearch' || tool === 'WebFetch') return 'web';
-  if (tool === 'Agent' || tool === 'Task') return 'agent';
+  if (tool === 'Agent' || tool === 'Task' || tool === 'spawn_agent') return 'agent';
   if (tool.startsWith('mcp__') || tool.includes('.') || tool.includes('/')) return 'external';
   return 'other';
 }
