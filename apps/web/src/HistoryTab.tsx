@@ -80,7 +80,9 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
             </div>
             <div>
               <dt>공부한 날</dt>
-              <dd>{studied}일</dd>
+              <dd>
+                {studied}일 {studied > 0 && <small>하루 평균 {duration(total / studied)}</small>}
+              </dd>
             </div>
             {goal !== null && (
               <div>

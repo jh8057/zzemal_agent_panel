@@ -46,7 +46,7 @@ describe('HistoryTab', () => {
     expect(await screen.findByRole('heading', { name: '2026년 12월' })).toBeInTheDocument();
     const stats = await screen.findByLabelText('이번 달 요약');
     expect(stats).toHaveTextContent('이번 달 순공4시간 0분');
-    expect(stats).toHaveTextContent('공부한 날2일');
+    expect(stats).toHaveTextContent('공부한 날2일 하루 평균 2시간 0분');
     expect(stats).toHaveTextContent('연속2일 최장 5일');
     expect(urls[0]).toBe('/api/study/history?from=2026-12-01&to=2026-12-31');
 
@@ -85,6 +85,14 @@ describe('HistoryTab', () => {
     const stats = await screen.findByLabelText('이번 달 요약');
     expect(stats).not.toHaveTextContent('목표');
     expect(screen.getByRole('gridcell', { name: '17일 5시간 0분' })).not.toHaveClass('goal-met');
+  });
+
+  it('leaves out the daily average in a month without study', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(month(2026, 11)), { status: 200 })));
+    render(<HistoryTab today={new Date(2026, 11, 19, 15)} />);
+    const stats = await screen.findByLabelText('이번 달 요약');
+    expect(stats).toHaveTextContent('공부한 날0일');
+    expect(stats).not.toHaveTextContent('평균');
   });
 
   it('says so when history cannot load', async () => {
