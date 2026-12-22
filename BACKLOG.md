@@ -41,6 +41,8 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R20. (PR #35) Small (extra run 2026-12-22, owner asked): `study_break` MCP tool so agents can set the break reminder interval; study tools return `breakMinutes`.
 - [x] R21. (PR #36) Small: each day's 순공 next to its AI time in the AI work log.
 - [x] R22. (PR #37, stacked on #35) Small: `study_report` says how many of the last 7 days reached the daily goal (`goalDays`).
+- [x] R24. (PR #38) Small (second extra run 2026-12-22, owner asked; R23 is the routines PR #34): `study_history` MCP tool, 순공 and AI time per day for agents.
+- [x] R25. (PR #39) Small: 공부한 날 on the 기록 tab shows the average per day studied.
 
 ## Phase 2 (needs the Mac mini)
 
