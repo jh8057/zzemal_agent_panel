@@ -2,7 +2,7 @@ import { render, renderHook, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { StudyCard, StudyStrip } from './StudyCard';
+import { StudyCard, StudyStrip, vsYesterday } from './StudyCard';
 import { clock, duration, goalLabel, useStudy } from './useStudy';
 import { study as idle } from './test-utils';
 
@@ -50,6 +50,7 @@ describe('study mate', () => {
     expect(card).toHaveTextContent('0:00:00');
     expect(card).toHaveTextContent('오늘 순공 45분');
     expect(card).toHaveTextContent('AI 세션 1시간 30분');
+    expect(card).toHaveTextContent('어제 50분');
     expect(screen.queryByRole('button', { name: '정지' })).not.toBeInTheDocument();
 
     await userEvent.click(within(card).getByRole('button', { name: '시작' }));
@@ -184,5 +185,17 @@ describe('study mate', () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ nope: true }, 500)));
     render(<Harness />);
     expect(await screen.findByRole('alert')).toHaveTextContent('순공 타이머를 못 불러왔어요 (500)');
+  });
+});
+
+describe('vsYesterday', () => {
+  it('shows yesterday until today passes it, then how much more', () => {
+    expect(vsYesterday(45 * 60_000, 50 * 60_000)).toBe('어제 50분');
+    expect(vsYesterday(50 * 60_000, 50 * 60_000)).toBe('어제 50분');
+    expect(vsYesterday(130 * 60_000, 50 * 60_000)).toBe('어제보다 1시간 20분 더');
+  });
+
+  it('says nothing when yesterday had no 순공', () => {
+    expect(vsYesterday(45 * 60_000, 0)).toBeNull();
   });
 });

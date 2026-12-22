@@ -300,6 +300,12 @@ describe('AI sessions declared over MCP', () => {
 
     const again = await agent.callTool({ name: 'session_end', arguments: { session: 'cc-1' } });
     expect(again.isError).toBe(true);
+    expect((again.content as { text: string }[])[0].text).toBe('No open AI session "cc-1". No session is open.');
+
+    // A wrong id names the sessions that are open.
+    await agent.callTool({ name: 'session_start', arguments: { title: '테스트 보강', session: 'cc-9' } });
+    const wrong = await agent.callTool({ name: 'session_end', arguments: { session: 'cc-8' } });
+    expect((wrong.content as { text: string }[])[0].text).toBe('No open AI session "cc-8". Open sessions: "cc-9" (테스트 보강).');
   });
 
   it('keeps a finished session when its id is started again', async () => {

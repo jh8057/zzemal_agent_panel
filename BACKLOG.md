@@ -49,6 +49,8 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R28. (PR #42, stacked on #34, includes #39) Redesign of every screen (owner asked, 2026-12-22): ten-minute planner look with light and dark themes, a side rail instead of the floating dock, today as a ten-minute grid on the Dashboard and in 기록, timer buttons on the Dashboard.
 - [x] R29. (PR #43) Effects (owner's pick after trying a test page, 2026-12-22): orange spreads when the timer starts, a stamp each 10 minutes. CSS only. Left out: the goal wave (the owner did not like it) and Three.js; use 3D later only where it means something, and without stutter.
 - [x] R30. (PR #45, first merged as #44 into the #43 branch) 순공 나무 (owner's pick after trying a test page, 2026-12-22): a 나무 tab with a 3D persimmon tree grown from the month's 순공, four leaves per 10 minutes and a 감 for each goal day, a new tree each month. Three.js, loaded only on that tab.
+- [x] R31. (PR #46) Small (fourth extra run 2026-12-22, owner asked; one PR per run from now on): the timer card shows 어제 50분 until today passes yesterday, then 어제보다 10분 더.
+- [x] R32. (PR #46) Small: `session_end` with an unknown id names the open sessions.
 
 ## Phase 2 (needs the Mac mini)
 
