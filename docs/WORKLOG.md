@@ -81,4 +81,4 @@
 
 ## 2026-12-22 (redesign, owner asked)
 
-- R26 (PR #PRNUM, stacked on #34, includes #39): every screen redesigned as a ten-minute planner, light and dark; `spans` in `/api/study/history`; timer buttons on the Dashboard. Open: check on the real iPad; an icon already on the Home Screen keeps the old picture until it is added again.
+- R28 (PR #PRNUM, stacked on #34, includes #39): every screen redesigned as a ten-minute planner, light and dark; `spans` in `/api/study/history`; timer buttons on the Dashboard. Open: check on the real iPad; an icon already on the Home Screen keeps the old picture until it is added again.
