@@ -7,7 +7,7 @@ export type RoutineInput = {
   title: string;
   /** Days per week to do it: 1 to 7 (7 is every day). */
   perWeek: number;
-  /** "HH:MM" (server's local time) after which the iPad asks for it, or null for no reminder. */
+  /** "HH:MM" on the iPad's own clock, after which it asks for the routine, or null for no reminder. */
   remindAt: string | null;
 };
 

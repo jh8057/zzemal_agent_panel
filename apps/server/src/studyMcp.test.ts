@@ -86,6 +86,33 @@ describe('study tools on the panel MCP server', () => {
     expect(shown[1].title).toBe('claude: 하루 목표 지움');
   });
 
+  it('lets an agent set and turn off the break reminder, with a card and an activity row', async () => {
+    const c = clock(at(9));
+    const events = new EventStore(':memory:', c.now);
+    const study = new StudyStore(':memory:', c.now);
+    const cards = new CardBus(c.now);
+    const shown: string[] = [];
+    cards.subscribe((card) => shown.push(card.title));
+    const app = createApp({ now: c.now, events, study, cards, sweepMs: 0 });
+    const agent = await agentFor(app);
+    clients.push(agent);
+
+    expect((await agent.callTool({ name: 'study_status', arguments: {} })).structuredContent).toMatchObject({ breakMinutes: 50 });
+    const set = await agent.callTool({ name: 'study_break', arguments: { minutes: 25, agent: 'claude' } });
+    expect(set.structuredContent).toMatchObject({ breakMinutes: 25 });
+    expect((await (await app.request('/api/study')).json()).breakMs).toBe(25 * MIN);
+    expect(shown[0]).toBe('claude: 25분마다 쉬는 시간 알림');
+    expect(events.list()[0]).toMatchObject({ tool: 'study_break', agent: 'claude' });
+
+    // Out of range is refused and changes nothing.
+    expect((await agent.callTool({ name: 'study_break', arguments: { minutes: 5 } })).isError).toBe(true);
+    expect(study.breakAfter()).toBe(25 * MIN);
+
+    const off = await agent.callTool({ name: 'study_break', arguments: { minutes: 0, agent: 'claude' } });
+    expect(off.structuredContent).toMatchObject({ breakMinutes: null });
+    expect(shown[1]).toBe('claude: 쉬는 시간 알림 끔');
+  });
+
   it('reports the day and can show the report on the iPad', async () => {
     const c = clock(at(21));
     const study = new StudyStore(':memory:', c.now);
@@ -135,17 +162,27 @@ describe('studyReport with a daily goal', () => {
     runMs: 0,
     segmentMs: 0,
     todayMs: 90 * 60_000,
-    week: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-1${i}`, ms: i === 6 ? 90 * 60_000 : 0 })),
+    // Two earlier days reached 2 hours; today has 90 minutes.
+    week: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-1${i}`, ms: i === 6 ? 90 * 60_000 : i === 1 || i === 3 ? 120 * 60_000 : 0 })),
     ai: { todayMs: 0, sessions: 0, open: 0 },
     goalMs: 120 * 60_000,
     breakMs: 50 * 60_000,
   };
 
-  it('shows progress toward the goal, then 달성', () => {
+  it('shows progress toward the goal, then 달성, with the goal days of the last 7', () => {
     const r = studyReport(base);
-    expect(r.goalMinutes).toBe(120);
-    expect(r.lines[2]).toBe('오늘 목표 2시간 · 75% (남은 30분)');
-    expect(studyReport({ ...base, todayMs: 125 * 60_000 }).lines[2]).toBe('오늘 목표 2시간 · 달성');
+    expect(r).toMatchObject({ goalMinutes: 120, goalDays: 2 });
+    expect(r.lines[2]).toBe('오늘 목표 2시간 · 75% (남은 30분) · 최근 7일 중 2일 달성');
+    const week = base.week.map((d, i) => (i === 6 ? { ...d, ms: 125 * 60_000 } : d));
+    const done = studyReport({ ...base, todayMs: 125 * 60_000, week });
+    expect(done.goalDays).toBe(3);
+    expect(done.lines[2]).toBe('오늘 목표 2시간 · 달성 · 최근 7일 중 3일 달성');
+  });
+
+  it('has no goal days without a goal', () => {
+    const r = studyReport({ ...base, goalMs: null });
+    expect(r.goalDays).toBeNull();
+    expect(r.lines.join('\n')).not.toContain('목표');
   });
 });
 
