@@ -13,6 +13,7 @@ import { DashboardTab } from './DashboardTab';
 import { TrackpadTab } from './TrackpadTab';
 import { HistoryTab } from './HistoryTab';
 import { PromptsTab } from './PromptsTab';
+import { TreeTab } from './TreeTab';
 import { AgentCards } from './AgentCards';
 import { useNow } from './useNow';
 import { PairScreen } from './PairScreen';
@@ -23,6 +24,7 @@ const TAB_ICON: Record<TabId, string> = {
   prompts: 'M5 4h14v16l-7-4-7 4z',
   trackpad: 'M4 5h16v11H4zM8 20h8M12 16v4',
   history: 'M4 6h16v14H4zM4 10h16M9 3v5M15 3v5',
+  tree: 'M12 21v-9M12 16l4-3M12 3a6 6 0 0 0-5.5 8.4A4 4 0 0 0 9 18M12 3a6 6 0 0 1 5.5 8.4A4 4 0 0 1 15 18',
   dashboard: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
 };
 
@@ -115,6 +117,7 @@ function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
         {tab === 'prompts' && <PromptsTab />}
         {tab === 'trackpad' && <TrackpadTab />}
         {tab === 'history' && <HistoryTab />}
+        {tab === 'tree' && <TreeTab study={study} />}
         {tab === 'dashboard' && <DashboardTab study={study} routines={routines} today={today} />}
       </main>
 

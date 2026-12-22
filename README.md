@@ -20,8 +20,8 @@ Demo mode uses a fresh database in a temp folder (nothing is written to `data/`)
 | ![Prompts tab: saved prompts to paste into the Mac](docs/screenshots/prompts.jpg) | ![Trackpad tab](docs/screenshots/trackpad.jpg) |
 | **기록 (Study log)** | **AI work log** |
 | ![기록 tab: month calendar with goal days, streak, a day's runs as 10-minute blocks and its AI session](docs/screenshots/history.jpg) | ![AI work log: the month's AI sessions as Markdown](docs/screenshots/worklog.jpg) |
-| **Dashboard** | |
-| ![Dashboard tab: clock, today's study with the timer button, the day as ten-minute cells, routines](docs/screenshots/dashboard.jpg) | |
+| **Dashboard** | **나무 (Study tree)** |
+| ![Dashboard tab: clock, today's study with the timer button, the day as ten-minute cells, routines](docs/screenshots/dashboard.jpg) | ![나무 tab: a 3D persimmon tree grown from the month's study](docs/screenshots/tree.jpg) |
 
 Screenshots come from `node scripts/screenshots.mjs` against a running demo (needs Playwright). Everything in them is fake data.
 
@@ -32,6 +32,7 @@ Screenshots come from `node scripts/screenshots.mjs` against a running demo (nee
 - **Prompts tab (프롬프트)**: a library of prompts you use often. One tap pastes one into the AI's input box on the Mac (Claude Code, a chat window), or pastes and sends it.
 - **Trackpad tab**: the iPad as a mouse and keyboard for the Mac.
 - **History tab (기록)**: a month calendar shaded by 순공, the study streak, and each day's runs and AI sessions.
+- **Tree tab (나무)**: this month's 순공 as a 3D persimmon tree that grows as you study.
 - **Dashboard tab**: clock, today's routines to check off, today's 순공 and AI session time (with progress toward the daily goal when one is set), and the last 7 days. The day is drawn as a ten-minute planner. The iPad falls back to this tab when nobody touches it.
 
 ## Architecture
@@ -160,6 +161,12 @@ The 기록 tab shows one month at a time (‹ › to move). Each day on the cale
 API: `GET /api/study/history?from=YYYY-MM-DD&to=YYYY-MM-DD` (inclusive, at most 62 days, local days of the server). Each day carries `spans`, the exact stretches of 순공 and AI time behind the ten-minute grid, and `start`, the server's midnight the grid counts its hours from.
 
 **AI work log.** The **AI 작업 기록** button next to the month opens that month's AI work (up to today) as Markdown, with 이번 주 and 지난 주 (Monday to Sunday) one tap away for a weekly retro, ready for a portfolio or a retro: totals (AI session time, sessions, days, sessions with a title, 순공 in the same days), then each day with AI time (and that day's 순공, when there was some) and the sessions agents declared with `session_start` / `session_end` (title, agent, time, length, summary). **복사** copies it; over plain http on the LAN, where Safari has no clipboard API, it selects the text for a long-press copy instead. **파일로 저장** downloads it as a `.md` file. API: `GET /api/study/worklog?from=&to=` (same range rules), answering `{ markdown, aiMs, sessions, declared, studyMs, aiDays }`. Agents get the same log with the `work_log` tool.
+
+## Study tree (순공 나무)
+
+The 나무 tab turns the month's 순공 into a 3D persimmon tree (감나무). Every 10 minutes adds four leaves, and the branches grow with them; the tree is full size at 60 hours in a month, and leaves keep coming up to 100 hours. Each day that reached the daily goal hangs one 감: tap it to see the day and its time. Swipe to turn the tree, **처음부터 보기** replays the month from its first day, and ‹ › shows other months. A new tree starts on the 1st. Without a daily goal there are leaves but no fruit. Like the ✓ marks in 기록, fruit uses the goal as it is set now.
+
+It is drawn with Three.js, about 136 kB gzipped, loaded only when the tab is first opened. It draws only while something moves, so a still tree uses no frames, and leaving the tab (or the 3 idle minutes that return to the Dashboard) frees the 3D memory. If Safari drops the 3D picture while the iPad is locked, the tab builds it again. With Reduce Motion on, changes appear at once.
 
 ## Look
 
