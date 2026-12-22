@@ -165,6 +165,8 @@ API: `GET /api/study/history?from=YYYY-MM-DD&to=YYYY-MM-DD` (inclusive, at most 
 
 The screens follow the iPad's appearance setting: light, or dark at night (set Settings → Display & Brightness → Automatic to switch by itself). Each colour has one meaning: orange is 순공, blue is AI, yellow needs you, red failed, green is done. In landscape the tabs are a rail on the left with the time under them; in portrait they are a bar at the bottom.
 
+Two moments are animated, once each: starting the timer spreads orange over its sheet, and every 10 minutes the block (and on the Dashboard the current cell) is stamped with small pieces flying out. They move only with CSS `transform`, so nothing runs in between, and iPadOS Reduce Motion turns them off.
+
 ## Dashboard
 
 The Dashboard tab shows a large clock with the date (the iPad's own time zone) and a greeting, beside it today's 순공 with the timer's buttons, AI session time and the last 7 days. While the timer runs that sheet turns orange, so it can be read from across the room. Below is **오늘 하루**, the day as a ten-minute planner: one column per hour, six cells of ten minutes each. 순공 colours a cell orange (pauses stay empty), an open AI session underlines it in blue, and the current cell is outlined. The 기록 tab draws the same grid for any day you tap. It shows only real data: there are no placeholder cards. After 3 minutes without a touch the panel returns to this tab. When a new approval request arrives over the live stream, the panel jumps to the Activity tab and highlights that request, whatever tab is open; requests already waiting when the iPad connects do not pull the screen away.

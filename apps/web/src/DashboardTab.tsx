@@ -1,4 +1,5 @@
 import type { HistoryDay } from './api';
+import { useTenMinuteMark } from './TenMinutes';
 import { DayGrid } from './DayGrid';
 import { useNow } from './useNow';
 import { StudyStrip } from './StudyCard';
@@ -22,6 +23,7 @@ type Props = { study?: LiveStudy | null; routines?: LiveRoutines | null; today?:
 /** The idle screen: a large clock beside today's study, the day as a ten-minute planner, and today's routines. */
 export function DashboardTab({ study = null, routines = null, today = null }: Props) {
   const now = useNow();
+  const mark = useTenMinuteMark(study ? study.runMs : null, study?.state === 'running');
   const minute = Math.floor(now.getTime() / 60_000) * 60_000;
   return (
     <div className="dashboard">
@@ -32,8 +34,8 @@ export function DashboardTab({ study = null, routines = null, today = null }: Pr
         </time>
         <span className="clock-greeting">{greeting(now.getHours())}</span>
       </section>
-      <StudyStrip study={study} />
-      {today && <DayGrid day={today} title="오늘 하루" now={minute} />}
+      <StudyStrip study={study} mark={mark} />
+      {today && <DayGrid day={today} title="오늘 하루" now={minute} stamp={mark !== null} />}
       {routines && <RoutineStrip routines={routines} now={now} />}
     </div>
   );

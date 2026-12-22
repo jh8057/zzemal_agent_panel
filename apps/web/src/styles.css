@@ -764,6 +764,40 @@ input, textarea, select { -webkit-user-select: text; user-select: text; }
 
 /* ───────── Motion ───────── */
 
+/* Effects play once at a moment that matters, and move only transform and opacity, so nothing runs at rest. */
+
+/* 순공 starts: orange spreads from the button over the plain sheet. */
+.study-card.starting, .study-strip.starting { position: relative; isolation: isolate; overflow: hidden; background: var(--sheet); }
+.starting::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 82%;
+  width: 240%; /* reaches the far corners of the tall timer card */
+  aspect-ratio: 1;
+  margin: -120% 0 0 -120%;
+  border-radius: 50%;
+  background: var(--study);
+  animation: spread 0.8s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+.study-strip.starting::before { width: 180%; margin: -90% 0 0 -90%; }
+@keyframes spread { from { transform: scale(0); } }
+
+/* Ten minutes reached: the cell is stamped and small pieces fly out. */
+.cell.stamp, .ten-block.stamp { z-index: 2; overflow: visible; animation: stamp 0.5s var(--ease) both; }
+.cell.stamp .cell-study { border-radius: 4px; }
+.pieces { position: absolute; left: 50%; top: 50%; pointer-events: none; }
+.pieces i { position: absolute; left: -5px; right: auto; top: -5px; width: 10px; height: 10px; border-radius: 3px; background: var(--study); opacity: 0; animation: piece 0.8s 0.1s cubic-bezier(0.2, 0.6, 0.45, 1); }
+.study-running .pieces i { background: var(--on-study); }
+.strip-study { position: relative; }
+.strip-study .ten-mark { position: absolute; top: 0; right: 0; }
+@keyframes stamp { 0% { transform: scale(2.4); } 55% { transform: scale(0.88); } 100% { transform: none; } }
+@keyframes piece {
+  from { opacity: 1; transform: none; }
+  to { opacity: 1; transform: translate(var(--dx), var(--dy)) rotate(120deg) scale(0); }
+}
+
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes slide-in { from { opacity: 0; transform: translateX(24px); } }
 @keyframes breathe { 50% { opacity: 0.4; } }

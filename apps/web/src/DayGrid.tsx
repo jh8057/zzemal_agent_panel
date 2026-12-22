@@ -1,3 +1,4 @@
+import { StampPieces } from './Effects';
 import { memo, type CSSProperties } from 'react';
 import type { HistoryDay, Span } from './api';
 
@@ -21,9 +22,9 @@ const mark = (c: [number, number]) => ({ '--a': `${c[0] * 100}%`, '--b': `${(1 -
 
 /**
  * A day as a ten-minute planner: one column per hour, six cells of ten minutes from top to bottom.
- * 순공 colours the cell, an open AI session underlines it. `now` outlines the current cell.
+ * 순공 colours the cell, an open AI session underlines it. `now` outlines the current cell, and `stamp` plays the ten-minute stamp on it.
  */
-export const DayGrid = memo(function DayGrid({ day, title, now }: { day: HistoryDay; title: string; now?: number }) {
+export const DayGrid = memo(function DayGrid({ day, title, now, stamp = false }: { day: HistoryDay; title: string; now?: number; stamp?: boolean }) {
   if (!day.spans || !day.start) return null;
   const { study, ai } = day.spans;
   // Hours are the server's, counted from its midnight, whatever time zone this device is in.
@@ -48,9 +49,10 @@ export const DayGrid = memo(function DayGrid({ day, title, now }: { day: History
                 const a = cover(ai, from);
                 const isNow = now !== undefined && now >= from && now < from + CELL_MS;
                 return (
-                  <span key={i} className={isNow ? 'cell now' : 'cell'}>
+                  <span key={i} className={`cell${isNow ? ' now' : ''}${isNow && stamp ? ' stamp' : ''}`}>
                     {s && <i className="cell-study" style={mark(s)} />}
                     {a && <i className="cell-ai" style={mark(a)} />}
+                    {isNow && stamp && <StampPieces />}
                   </span>
                 );
               })}

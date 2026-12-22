@@ -4,6 +4,7 @@ import { useHealth, type ServerState } from './useHealth';
 import { useActivity } from './useActivity';
 import { clock, useStudy } from './useStudy';
 import { useRoutines } from './useRoutines';
+import { BLOCK_MS } from './TenMinutes';
 import { useToday } from './useToday';
 import { useIdle } from './useIdle';
 import { PanelTab } from './PanelTab';
@@ -48,7 +49,8 @@ function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
   // An agent changing the timer (study_start / pause / stop over MCP) shows up as activity: reload right away.
   const study = useStudy(undefined, activity.events.find((e) => e.tool.startsWith('study_'))?.id);
   const routines = useRoutines();
-  const today = useToday(study?.week.at(-1)?.date, study?.state);
+  // Reloaded as each ten minutes of the run fill, so the day grid is up to date when its cell is stamped.
+  const today = useToday(study?.week.at(-1)?.date, `${study?.state} ${Math.floor((study?.runMs ?? 0) / BLOCK_MS)}`);
   const current = TABS.find((t) => t.id === tab)!;
   const now = useNow(10_000);
   const waiting = activity.events.filter((e) => e.status === 'waiting_approval').length;

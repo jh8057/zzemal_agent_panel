@@ -1,11 +1,12 @@
+import { StampPieces } from './Effects';
 import { useEffect, useRef, useState } from 'react';
 
 export const BLOCK_MS = 10 * 60_000;
 /** Blocks drawn before the rest are summed up as "+N". */
 export const MAX_BLOCKS = 18;
 
-/** One block per 10 minutes of `ms`: full ones filled, the current one partly. */
-export function TenMinuteBlocks({ ms, live = false, label }: { ms: number; live?: boolean; label: string }) {
+/** One block per 10 minutes of `ms`: full ones filled, the current one partly. `stamp` plays the stamp on the newest full one. */
+export function TenMinuteBlocks({ ms, live = false, stamp = false, label }: { ms: number; live?: boolean; stamp?: boolean; label: string }) {
   const full = Math.floor(ms / BLOCK_MS);
   const part = (ms % BLOCK_MS) / BLOCK_MS;
   // While running, always show the block being filled; a finished run shows only what it reached.
@@ -16,9 +17,11 @@ export function TenMinuteBlocks({ ms, live = false, label }: { ms: number; live?
       {Array.from({ length: count }, (_, i) => (
         <span
           key={i}
-          className={i < full ? 'ten-block full' : 'ten-block'}
+          className={`ten-block${i < full ? ' full' : ''}${stamp && i === full - 1 ? ' stamp' : ''}`}
           style={i === full ? { ['--fill' as string]: `${Math.round(part * 100)}%` } : undefined}
-        />
+        >
+          {stamp && i === full - 1 && <StampPieces />}
+        </span>
       ))}
       {more > 0 && <span className="ten-more">+{more}</span>}
     </span>
