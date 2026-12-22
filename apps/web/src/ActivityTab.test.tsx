@@ -66,6 +66,15 @@ describe('ActivityTab', () => {
     expect(screen.getByRole('list', { name: '대화' })).toHaveClass('col-scroll');
   });
 
+  it('counts the waiting approvals when there is more than one', () => {
+    render(<Live />);
+    const time = new Date().toISOString();
+    FakeEventSource.last!.emit('snapshot', [ev(2, { time, status: 'waiting_approval' })]);
+    expect(screen.queryByText(/승인 대기/)).not.toBeInTheDocument();
+    FakeEventSource.last!.emit('event', ev(3, { time, status: 'waiting_approval', tool: 'git.push' }));
+    expect(screen.getByText('승인 대기 2개')).toBeInTheDocument();
+  });
+
   it('shows a Claude turn as request, summary and answer, never the raw command up front', async () => {
     render(<Live />);
     const claude = { agent: 'claude · my-app', session: 's1', time: new Date().toISOString() };

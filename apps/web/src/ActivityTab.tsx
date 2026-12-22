@@ -88,6 +88,8 @@ export function ActivityTab({ events, state, focusId = null }: Props) {
       <p className={`stream stream-${state}`}>
         <span className="pulse" aria-hidden="true" />
         {STREAM_LABEL[state]}
+        {/* Several approvals scroll in their own box, so say how many are waiting. */}
+        {approvals.length > 1 && <span className="stream-wait">승인 대기 {approvals.length}개</span>}
       </p>
 
       {approvals.length > 0 && (

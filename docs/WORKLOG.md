@@ -108,3 +108,7 @@
 ## 2026-12-23 (nightly run, 02:05 KST)
 
 - R33 and R34 (PR #50): the Activity tab fits the screen (the 대화 heading had a -36px margin that put it under the approval cards; the whole page scrolled). 세션 and 대화 now scroll on their own; `scripts/check-activity-layout.mjs` checks iPad sizes in light and dark. README screenshots retaken. Open: the owner gave no screenshot, so the fix is from the demo; check on the real iPad.
+
+## 2026-12-23 (extra run, 07:40 KST, owner asked)
+
+- R35 and R36 (PR #51): waiting-approval count on the Activity tab; yesterday in `study_report`. Open: nothing.
