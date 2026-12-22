@@ -24,10 +24,7 @@ export function PairScreen({ onPaired }: { onPaired: () => void }) {
   return (
     <div className="pair-screen">
       <form className="pair-card" onSubmit={submit} aria-label="패널 연결">
-        <span className="brand">
-          <span className="brand-mark" aria-hidden="true" />
-          Agent <em>Panel</em>
-        </span>
+        <img className="pair-mark" src="/icons/icon-192.png" alt="" />
         <h1>이 기기 연결하기</h1>
         <p className="hint">Mac의 <code>.env</code>에 있는 페어링 코드를 한 번만 입력하면 돼요.</p>
         <input

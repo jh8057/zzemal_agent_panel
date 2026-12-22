@@ -1,4 +1,5 @@
 import type { EventStore, NewEvent } from './events.js';
+import type { RoutineStore } from './routines.js';
 import type { StudyStore } from './study.js';
 
 const MIN = 60_000;
@@ -57,4 +58,15 @@ export function seedDemo(events: EventStore, study: StudyStore, now = new Date()
       events.add({ ...e, session: id, time });
     }
   }
+}
+
+/** Ticks some of this week's past days for the starter routines, so the demo shows progress. Today stays open. */
+export function seedDemoRoutines(routines: RoutineStore) {
+  const { today, routines: list } = routines.list();
+  list.forEach((r, i) => {
+    const past = r.days.filter((d) => d.date < today);
+    // The first routine (twice a week) once, the others on every past day but one.
+    const done = i === 0 ? past.slice(0, 1) : past.filter((_, day) => day !== i);
+    for (const d of done) routines.check(r.id, d.date, true);
+  });
 }

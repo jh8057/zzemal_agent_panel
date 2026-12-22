@@ -1,11 +1,14 @@
-// Generates the PWA icons (a 3x2 button grid on a dark background) without extra dependencies.
+// Generates the PWA icons (a corner of the ten-minute planner: 순공 cells in orange, AI in blue) without extra dependencies.
 // Usage: node scripts/make-icons.mjs
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
-const BG = [0x10, 0x14, 0x18];
-const ACCENT = [0x4c, 0x9a, 0xff];
-const DIM = [0x2a, 0x35, 0x42];
+const BG = [0x1b, 0x1a, 0x1e];
+const STUDY = [0xff, 0x6b, 0x3d];
+const AI = [0x8a, 0x95, 0xff];
+const EMPTY = [0x3a, 0x38, 0x3f];
+// 3 hours across, 4 ten-minute cells down.
+const CELLS = ['.SS', 'SS.', 'SSA', 'S.A'];
 
 function crc32(buf) {
   let c, crc = 0xffffffff;
@@ -28,11 +31,11 @@ function chunk(type, data) {
 
 function png(size) {
   const raw = Buffer.alloc((size * 3 + 1) * size);
-  const pad = size * 0.2, gap = size * 0.05;
-  const cols = 3, rows = 2;
+  const pad = size * 0.2, gap = size * 0.035;
+  const cols = 3, rows = 4;
   const cw = (size - 2 * pad - (cols - 1) * gap) / cols;
   const ch = (size - 2 * pad - (rows - 1) * gap) / rows;
-  const r = cw * 0.18;
+  const r = ch * 0.28;
   for (let y = 0; y < size; y++) {
     raw[y * (size * 3 + 1)] = 0;
     for (let x = 0; x < size; x++) {
@@ -42,7 +45,7 @@ function png(size) {
         const dx = Math.max(x0 + r - x, 0, x - (x0 + cw - r));
         const dy = Math.max(y0 + r - y, 0, y - (y0 + ch - r));
         if (x >= x0 && x < x0 + cw && y >= y0 && y < y0 + ch && dx * dx + dy * dy <= r * r) {
-          color = i === 0 && j === 0 ? ACCENT : DIM;
+          color = { S: STUDY, A: AI, '.': EMPTY }[CELLS[j][i]];
         }
       }
       const o = y * (size * 3 + 1) + 1 + x * 3;

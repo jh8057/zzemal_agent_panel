@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { deletePrompt, fetchPrompts, pastePrompt, savePrompt, type Prompt } from './api';
 
 type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; prompts: Prompt[] };
@@ -76,8 +76,8 @@ export function PromptsTab() {
         />
       ) : (
         <div className="prompt-grid">
-          {load.prompts.map((p, i) => (
-            <article key={p.id} className="prompt-card" style={{ '--i': i } as CSSProperties} aria-label={`프롬프트 ${p.title}`} aria-busy={busy === p.id}>
+          {load.prompts.map((p) => (
+            <article key={p.id} className="prompt-card" aria-label={`프롬프트 ${p.title}`} aria-busy={busy === p.id}>
               <div className="prompt-head">
                 <h2>{p.title}</h2>
                 <button className="prompt-edit" aria-label={`${p.title} 편집`} onClick={() => setDraft({ id: p.id, title: p.title, body: p.body })}>

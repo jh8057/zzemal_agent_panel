@@ -9,3 +9,8 @@ export function useNow(intervalMs = 1000) {
   }, [intervalMs]);
   return now;
 }
+
+const two = (n: number) => String(n).padStart(2, '0');
+
+/** A local date as YYYY-MM-DD, the form the server uses. */
+export const dayKey = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;

@@ -88,38 +88,40 @@ export function TrackpadTab() {
         <span className="pad-hint">한 손가락: 이동 · 탭: 클릭 · 두 손가락: 스크롤 · 두 손가락 탭: 오른쪽 클릭</span>
       </div>
 
-      <form
-        className="type-row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          sendText();
-        }}
-      >
-        <input
-          aria-label="보낼 글자"
-          value={text}
-          maxLength={200}
-          placeholder="여기에 쓰고 보내면 Mac에 입력돼요"
-          onChange={(e) => setText(e.target.value)}
-        />
-        <button type="submit" disabled={!text}>
-          보내기
-        </button>
-      </form>
+      <div className="trackpad-keys">
+        <form
+          className="type-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            sendText();
+          }}
+        >
+          <input
+            aria-label="보낼 글자"
+            value={text}
+            maxLength={200}
+            placeholder="여기에 쓰고 보내면 Mac에 입력돼요"
+            onChange={(e) => setText(e.target.value)}
+          />
+          <button type="submit" disabled={!text}>
+            보내기
+          </button>
+        </form>
 
-      <div className="key-row" aria-label="키">
-        {KEYS.map((k) => (
-          <button key={k.key} aria-label={`키 ${k.key}`} onClick={() => send({ t: 'key', key: k.key })}>
-            {k.label}
-          </button>
-        ))}
-      </div>
-      <div className="key-row" aria-label="단축키">
-        {SHORTCUTS.map((s) => (
-          <button key={s.combo} onClick={() => send({ t: 'shortcut', combo: s.combo })}>
-            {s.label}
-          </button>
-        ))}
+        <div className="key-row" aria-label="키">
+          {KEYS.map((k) => (
+            <button key={k.key} aria-label={`키 ${k.key}`} onClick={() => send({ t: 'key', key: k.key })}>
+              {k.label}
+            </button>
+          ))}
+        </div>
+        <div className="key-row" aria-label="단축키">
+          {SHORTCUTS.map((s) => (
+            <button key={s.combo} onClick={() => send({ t: 'shortcut', combo: s.combo })}>
+              {s.label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

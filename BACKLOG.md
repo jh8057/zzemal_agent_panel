@@ -41,10 +41,12 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R20. (PR #35) Small (extra run 2026-12-22, owner asked): `study_break` MCP tool so agents can set the break reminder interval; study tools return `breakMinutes`.
 - [x] R21. (PR #36) Small: each day's 순공 next to its AI time in the AI work log.
 - [x] R22. (PR #37, stacked on #35) Small: `study_report` says how many of the last 7 days reached the daily goal (`goalDays`).
+- [x] R23. (PR #34) Routines (owner's idea, 2026-12-22): weekly habits typed in on the iPad (홈트 twice a week, 책 읽기, 다이어리), checked off on the Dashboard or per day on the Panel tab, lit up after a reminder time. `/api/routines`.
 - [x] R24. (PR #38) Small (second extra run 2026-12-22, owner asked; R23 is the routines PR #34): `study_history` MCP tool, 순공 and AI time per day for agents.
 - [x] R25. (PR #39) Small: 공부한 날 on the 기록 tab shows the average per day studied.
 - [x] R26. (PR #40, stacked on #38) Cleanup (third extra run 2026-12-22, owner asked; server only while the panel redesign is open): one `weekday()` in the server's `format.ts`.
 - [x] R27. (PR #41, stacked on #40) Small: `session_list` MCP tool, open AI sessions (stale ones marked) and those ended today.
+- [x] R28. (PR #42, stacked on #34, includes #39) Redesign of every screen (owner asked, 2026-12-22): ten-minute planner look with light and dark themes, a side rail instead of the floating dock, today as a ten-minute grid on the Dashboard and in 기록, timer buttons on the Dashboard.
 
 ## Phase 2 (needs the Mac mini)
 
@@ -55,3 +57,5 @@ Nightly runs skip these (2026-12-18): each needs the Mac mini, the iPad, ESP32 h
 - [ ] ESP32 mood lamp MCP server button; optional small ESP32 status display fed by the same event stream.
 - [ ] Real Mac executors for items 7 and 8: `open`/Shortcuts for quick actions, and pointer and key input (needs macOS Accessibility permission). Behind the pairing code.
 - [ ] Optional remote access (private network) after checking cost.
+- [ ] Routines from TickTick (needs the owner's go-ahead and an API token in `.env`): TickTick has an official MCP server (`https://mcp.ticktick.com`, OAuth or bearer token) with `list_habits`, `get_habit_checkins` and `upsert_habit_checkins`, so habits could be read and checked off from the panel.
+- [ ] Routines from a calendar (needs the owner's go-ahead and calendar access): show today's matching events next to the routines.

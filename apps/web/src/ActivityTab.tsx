@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react';
+import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { decideApproval, type ActivityEvent, type EventStatus } from './api';
 import {
   buildTurns,
@@ -105,33 +105,35 @@ export function ActivityTab({ events, state, focusId = null }: Props) {
           <p className="empty-hint">Claude Code에 일을 시키면 요청, 진행 단계, 답변이 여기에 쌓여요.</p>
         </div>
       ) : (
-        <>
+        <div className="activity-body">
           <section className="sessions" aria-label="세션">
-            {sessions.map((s, i) => (
-              <SessionCard key={s.group} s={s} now={now} index={i} />
+            {sessions.map((s) => (
+              <SessionCard key={s.group} s={s} now={now} />
             ))}
           </section>
 
-          <h2 className="section-title">
-            <span>대화</span>
-            <span className="section-count">{Math.min(turns.length, MAX_TURNS)}</span>
-          </h2>
-          <ol className="feed" aria-label="대화">
-            {turns.slice(0, MAX_TURNS).map((t) => (
-              <TurnCard key={t.key} t={t} now={now} />
-            ))}
-          </ol>
-        </>
+          <section className="talk">
+            <h2 className="section-title">
+              <span>대화</span>
+              <span className="section-count">{Math.min(turns.length, MAX_TURNS)}</span>
+            </h2>
+            <ol className="feed" aria-label="대화">
+              {turns.slice(0, MAX_TURNS).map((t) => (
+                <TurnCard key={t.key} t={t} now={now} />
+              ))}
+            </ol>
+          </section>
+        </div>
       )}
     </div>
   );
 }
 
-function SessionCard({ s, now, index }: { s: SessionSummary; now: number; index: number }) {
+function SessionCard({ s, now }: { s: SessionSummary; now: number }) {
   const { who, project } = splitAgent(s.agent);
   const doing = s.state === 'done' ? s.turn.reply?.input : s.current ? stepTitle(s.current) : undefined;
   return (
-    <article className={`session state-${s.state}`} aria-label={`세션 ${s.agent}`} style={{ '--i': index } as CSSProperties}>
+    <article className={`session state-${s.state}`} aria-label={`세션 ${s.agent}`}>
       <header className="session-head">
         <span className="session-project">{project ?? who}</span>
         <span className={`state-pill state-${s.state}`}>{STATE_LABEL[s.state]}</span>

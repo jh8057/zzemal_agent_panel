@@ -21,18 +21,18 @@ Demo mode uses a fresh database in a temp folder (nothing is written to `data/`)
 | **기록 (Study log)** | **AI work log** |
 | ![기록 tab: month calendar with goal days, streak, a day's runs as 10-minute blocks and its AI session](docs/screenshots/history.jpg) | ![AI work log: the month's AI sessions as Markdown](docs/screenshots/worklog.jpg) |
 | **Dashboard** | |
-| ![Dashboard tab: clock and study strip with goal progress](docs/screenshots/dashboard.jpg) | |
+| ![Dashboard tab: clock, today's study with the timer button, the day as ten-minute cells, routines](docs/screenshots/dashboard.jpg) | |
 
 Screenshots come from `node scripts/screenshots.mjs` against a running demo (needs Playwright). Everything in them is fake data.
 
 ## What it does (planned MVP)
 
-- **Panel tab**: a 순공 timer, then a grid of buttons defined in one config file (focus mode, music, VS Code, Terminal, notes and so on). Each button calls an MCP tool through the panel server.
+- **Panel tab**: a 순공 timer, this week's routines, then a grid of buttons defined in one config file (focus mode, music, VS Code, Terminal, notes and so on). Each button calls an MCP tool through the panel server.
 - **Activity tab**: live agent sessions (SSE): a card per session saying whether it is working, needs you or is done, and a conversation feed (request → steps → answer), plus approve / reject cards for risky actions (human in the loop).
 - **Prompts tab (프롬프트)**: a library of prompts you use often. One tap pastes one into the AI's input box on the Mac (Claude Code, a chat window), or pastes and sends it.
 - **Trackpad tab**: the iPad as a mouse and keyboard for the Mac.
 - **History tab (기록)**: a month calendar shaded by 순공, the study streak, and each day's runs and AI sessions.
-- **Dashboard tab**: clock, today's 순공 and AI session time (with progress toward the daily goal when one is set), and the last 7 days. The iPad falls back to this tab when nobody touches it.
+- **Dashboard tab**: clock, today's routines to check off, today's 순공 and AI session time (with progress toward the daily goal when one is set), and the last 7 days. The day is drawn as a ten-minute planner. The iPad falls back to this tab when nobody touches it.
 
 ## Architecture
 
@@ -49,7 +49,7 @@ Vite + React + TypeScript (PWA) · Node + Hono · official MCP TypeScript SDK ·
 
 ## Panel buttons and MCP servers
 
-The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.json). Each button runs exactly one MCP tool, written `server/tool`, with fixed `args` from config; the iPad never sends arguments of its own. `GET /api/panel` lists the buttons and `POST /api/actions/:id` runs one and returns a result card (`title`, `status`, `lines`) built from the tool's text output.
+The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.json). Each button runs exactly one MCP tool, written `server/tool`, with fixed `args` from config; the iPad never sends arguments of its own. `GET /api/panel` lists the buttons and `POST /api/actions/:id` runs one and returns a result card (`title`, `status`, `lines`) built from the tool's text output. `icon` is a line icon by name (`moon`, `music`, `code`, `terminal`, `note`, `spark`, `branch`, `globe`, `power`) or any emoji.
 
 `servers` says how to reach each MCP server and what buttons may do there:
 
@@ -124,6 +124,17 @@ On the Mac the prompt goes onto the clipboard with `/usr/bin/pbcopy` (fixed path
 
 API: `GET /api/prompts`, `POST /api/prompts` and `PUT /api/prompts/:id` (`{ title, body }`), `DELETE /api/prompts/:id`, `POST /api/prompts/:id/paste` (`{ submit: true }` to press Enter). Paste takes only a stored prompt's id, never text from the request.
 
+## Routines (루틴)
+
+Habits to keep up each week, typed in on the iPad: a name, how often (주 1회 to 주 6회, or 매일) and an optional reminder time. A new database starts with 홈트 (twice a week), 책 읽기 and 다이어리 쓰기 (daily); change or delete them freely.
+
+- **Dashboard**: today's routines as buttons; tap one to check it off, tap again to undo. Once its reminder time passes, a routine lights up ("지금 할 시간이에요") and stays lit until it is done or the day ends. A routine that already reached its weekly target is left out.
+- **Panel tab**: one row per routine with a dot per day (Monday first), so a forgotten earlier day this week can be filled in, plus 편집 and 루틴 추가. A weekly routine says "오늘은 꼭 해야 해요" when skipping today would miss the week's target.
+
+The reminder is only on the panel's screen: no sound, and nothing is sent to a phone. Reminder times follow the iPad's clock; days and weeks follow the server's local time. Routines live in the panel database (`routines`, `routine_checks`), at most 20.
+
+API: `GET /api/routines`, `POST /api/routines` and `PUT /api/routines/:id` (`{ title, perWeek, remindAt }`, `remindAt` as `"HH:MM"` or `null`), `DELETE /api/routines/:id`, `PUT /api/routines/:id/days/:date` (`{ done }`, the last 7 days only). Each answers with the whole list.
+
 ## Trackpad
 
 The Trackpad tab turns the iPad into a mouse and keyboard for the Mac: one finger moves the pointer, a quick tap clicks, two fingers scroll, a two-finger tap right-clicks. A text field sends typed text, and two rows of buttons send a fixed set of keys (esc, tab, backspace, return, space, arrows) and shortcuts (copy, paste, cut, undo, redo, select all, app switcher, Spotlight, close window).
@@ -136,21 +147,25 @@ On macOS, with `PANEL_PAIRING_CODE` set, input reaches the Mac through a small S
 
 The Panel tab starts with a 순공 timer: 시작 starts a study run, 일시정지 pauses it (paused time does not count), 계속 resumes, 정지 ends the run. Under the clock a row of blocks fills one block per 10 minutes of the run (the current block fills as you go), and each time one fills a short "10분 달성", "20분 달성"… mark appears. The 기록 tab shows each past run with its 10-minute blocks too. After 50 minutes without a pause (change it with 쉬는 시간 알림 on the card: 25, 50 or 90 minutes, or 끔), the card suggests a break: **쉬기** pauses the timer, **계속할게요** hides the note until the next stretch, and any pause starts the count again (`segmentMs` in `GET /api/study` is the time since the last start or resume, `breakMs` the interval or null when off). API: `PUT /api/study/break` with `{ "minutes": 25 }` (15 to 180) or `{ "minutes": 0 }` to turn it off; agents can use `study_break`. The large clock shows the current run; under it are today's total study time and today's AI session time. Runs are stored in SQLite (`study_runs`, `study_segments` in the panel database), so a restart of the server keeps them, and the clock keeps ticking on the iPad between refreshes.
 
-**Daily goal.** Pick a 하루 목표 (1 to 6 hours, or 없음) on the timer card. A bar under today's total shows how far you are ("목표 2시간 · 75% · 남은 30분") and turns into "목표 2시간 달성" once you reach it. The 기록 calendar marks days that reached the goal with ✓ and counts them for the month (it uses the goal as set now). The goal is stored in the panel database (`study_settings`); `study_status` and `study_report` include it, and agents can set it with `study_goal`. API: `PUT /api/study/goal` with `{ "minutes": 120 }` (10 to 960) or `{ "minutes": null }` to clear it.
+**Daily goal.** Pick a 하루 목표 (1 to 6 hours, or 없음) on the timer card. A bar under today's total shows how far you are ("목표 2시간 · 75% · 남은 30분") and turns into "목표 2시간 달성" once you reach it. The 기록 calendar marks days that reached the goal with ✓ and counts them for the month (it uses the goal as set now). 공부한 날 also shows the average per day studied. The goal is stored in the panel database (`study_settings`); `study_status` and `study_report` include it, and agents can set it with `study_goal`. API: `PUT /api/study/goal` with `{ "minutes": 120 }` (10 to 960) or `{ "minutes": null }` to clear it.
 
-AI session time is worked out from activity events: for each session (or each agent when an event has no session id), from the first to the last event, split wherever nothing happened for more than 10 minutes. Panel button presses are left out. The Dashboard shows a strip under the clock with today's 순공 (or the running clock), today's AI session time and count, and the last 7 days as small bars. API: `GET /api/study`, `POST /api/study/start|pause|stop`; "today" is the server's local day, and work that started before midnight counts for the part after it. Sessions an agent declares with `session_start` / `session_end` (see the panel MCP server) count from start to end.
+AI session time is worked out from activity events: for each session (or each agent when an event has no session id), from the first to the last event, split wherever nothing happened for more than 10 minutes. Panel button presses are left out. The Dashboard shows a sheet beside the clock with today's 순공 (or the running clock), today's AI session time and count, and the last 7 days as small bars. API: `GET /api/study`, `POST /api/study/start|pause|stop`; "today" is the server's local day, and work that started before midnight counts for the part after it. Sessions an agent declares with `session_start` / `session_end` (see the panel MCP server) count from start to end.
 
 ## History (공부 기록)
 
 The 기록 tab shows one month at a time (‹ › to move). Each day on the calendar is shaded by its 순공 (none, under 30 minutes, under an hour, under two hours, two hours or more) with the minutes written in, and a small dot marks days with AI session time. Above it: this month's total, days studied, and the streak (days in a row with any 순공, counted up to today, or yesterday while today has none yet) with the longest streak ever. Tap a day to see its runs (start, end, length; a run across midnight is split between the days) and its AI session time, with the sessions agents declared (`session_start` / `session_end`) by title, time and summary.
 
-API: `GET /api/study/history?from=YYYY-MM-DD&to=YYYY-MM-DD` (inclusive, at most 62 days, local days of the server).
+API: `GET /api/study/history?from=YYYY-MM-DD&to=YYYY-MM-DD` (inclusive, at most 62 days, local days of the server). Each day carries `spans`, the exact stretches of 순공 and AI time behind the ten-minute grid, and `start`, the server's midnight the grid counts its hours from.
 
 **AI work log.** The **AI 작업 기록** button next to the month opens that month's AI work (up to today) as Markdown, with 이번 주 and 지난 주 (Monday to Sunday) one tap away for a weekly retro, ready for a portfolio or a retro: totals (AI session time, sessions, days, sessions with a title, 순공 in the same days), then each day with AI time (and that day's 순공, when there was some) and the sessions agents declared with `session_start` / `session_end` (title, agent, time, length, summary). **복사** copies it; over plain http on the LAN, where Safari has no clipboard API, it selects the text for a long-press copy instead. **파일로 저장** downloads it as a `.md` file. API: `GET /api/study/worklog?from=&to=` (same range rules), answering `{ markdown, aiMs, sessions, declared, studyMs, aiDays }`. Agents get the same log with the `work_log` tool.
 
+## Look
+
+The screens follow the iPad's appearance setting: light, or dark at night (set Settings → Display & Brightness → Automatic to switch by itself). Each colour has one meaning: orange is 순공, blue is AI, yellow needs you, red failed, green is done. In landscape the tabs are a rail on the left with the time under them; in portrait they are a bar at the bottom.
+
 ## Dashboard
 
-The Dashboard tab shows a large centred clock (a greeting by time of day, a bar that fills each minute), the date (the iPad's own time zone) and the study strip. It shows only real data: there are no placeholder cards. After 3 minutes without a touch the panel returns to this tab. When a new approval request arrives over the live stream, the panel jumps to the Activity tab and highlights that request, whatever tab is open; requests already waiting when the iPad connects do not pull the screen away.
+The Dashboard tab shows a large clock with the date (the iPad's own time zone) and a greeting, beside it today's 순공 with the timer's buttons, AI session time and the last 7 days. While the timer runs that sheet turns orange, so it can be read from across the room. Below is **오늘 하루**, the day as a ten-minute planner: one column per hour, six cells of ten minutes each. 순공 colours a cell orange (pauses stay empty), an open AI session underlines it in blue, and the current cell is outlined. The 기록 tab draws the same grid for any day you tap. It shows only real data: there are no placeholder cards. After 3 minutes without a touch the panel returns to this tab. When a new approval request arrives over the live stream, the panel jumps to the Activity tab and highlights that request, whatever tab is open; requests already waiting when the iPad connects do not pull the screen away.
 
 ## Configuration and secrets
 

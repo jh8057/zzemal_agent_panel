@@ -1,6 +1,10 @@
+import type { HistoryDay } from './api';
+import { DayGrid } from './DayGrid';
 import { useNow } from './useNow';
 import { StudyStrip } from './StudyCard';
+import { RoutineStrip } from './RoutineCard';
 import type { LiveStudy } from './useStudy';
+import type { LiveRoutines } from './useRoutines';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const date = (d: Date) => d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
@@ -13,25 +17,24 @@ export function greeting(hour: number) {
   return '편안한 밤이에요';
 }
 
-/** The idle screen: a large clock and today's real study and AI time. No made-up cards. */
-export function DashboardTab({ study = null }: { study?: LiveStudy | null }) {
-  const now = useNow();
+type Props = { study?: LiveStudy | null; routines?: LiveRoutines | null; today?: HistoryDay | null };
 
+/** The idle screen: a large clock beside today's study, the day as a ten-minute planner, and today's routines. */
+export function DashboardTab({ study = null, routines = null, today = null }: Props) {
+  const now = useNow();
+  const minute = Math.floor(now.getTime() / 60_000) * 60_000;
   return (
     <div className="dashboard">
       <section className="clock" aria-label="시계">
-        <span className="clock-greeting">{greeting(now.getHours())}</span>
-        <time className="clock-time" dateTime={now.toISOString()}>
-          <span>{pad(now.getHours())}</span>
-          <span className="clock-colon" aria-hidden="true">:</span>
-          <span>{pad(now.getMinutes())}</span>
-        </time>
-        <span className="clock-minute" aria-hidden="true">
-          <span style={{ width: `${((now.getSeconds() + 1) / 60) * 100}%` }} />
-        </span>
         <span className="clock-date">{date(now)}</span>
+        <time className="clock-time" dateTime={now.toISOString()}>
+          {pad(now.getHours())}:{pad(now.getMinutes())}
+        </time>
+        <span className="clock-greeting">{greeting(now.getHours())}</span>
       </section>
       <StudyStrip study={study} />
+      {today && <DayGrid day={today} title="오늘 하루" now={minute} />}
+      {routines && <RoutineStrip routines={routines} now={now} />}
     </div>
   );
 }

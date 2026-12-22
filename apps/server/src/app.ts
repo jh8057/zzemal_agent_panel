@@ -13,6 +13,7 @@ import { createPanelMcpServer } from './panelMcp.js';
 import { ClaudeHooks, type HookInput } from './claudeHooks.js';
 import { isRiskyInConfig, splitTool, type PanelConfig } from './panel.js';
 import { Pairing } from './pairing.js';
+import { MAX_ROUTINES, parseRoutineInput, RoutineStore } from './routines.js';
 import { FakePromptPaster, parsePromptInput, PromptStore, type PromptPaster } from './prompts.js';
 
 /** Result card shown on the iPad after a button runs. */
@@ -43,6 +44,8 @@ export type AppOptions = {
   pairing?: Pairing;
   /** Prompt library. Defaults to an in-memory store with the starter prompts. */
   prompts?: PromptStore;
+  /** Weekly routines. Defaults to an in-memory store with the starter routines. */
+  routines?: RoutineStore;
   /** Puts a prompt into the Mac's focused input box. Defaults to a fake that touches nothing. */
   paster?: PromptPaster;
 };
@@ -69,6 +72,7 @@ export function createApp(options: AppOptions = {}) {
   const authorized = (header: string | undefined) => !options.mcpToken || header === `Bearer ${options.mcpToken}`;
   const pairing = options.pairing ?? new Pairing(undefined);
   const prompts = options.prompts ?? new PromptStore(':memory:', now);
+  const routines = options.routines ?? new RoutineStore(':memory:', now);
   const paster = options.paster ?? new FakePromptPaster();
   const app = new Hono();
 
@@ -195,7 +199,7 @@ export function createApp(options: AppOptions = {}) {
   });
 
   // Prompt library: saved prompts the iPad pastes into the AI's input box on the Mac.
-  const promptId = (raw: string) => (/^\d+$/.test(raw) ? Number(raw) : NaN);
+  const rowId = (raw: string) => (/^\d+$/.test(raw) ? Number(raw) : NaN);
   app.get('/api/prompts', (c) => c.json({ prompts: prompts.list() }));
   app.post('/api/prompts', async (c) => {
     const input = parsePromptInput(await c.req.json().catch(() => null));
@@ -205,16 +209,16 @@ export function createApp(options: AppOptions = {}) {
   app.put('/api/prompts/:id', async (c) => {
     const input = parsePromptInput(await c.req.json().catch(() => null));
     if (!input.ok) return c.json({ error: 'bad_prompt', message: input.error }, 400);
-    const prompt = prompts.update(promptId(c.req.param('id')), input);
+    const prompt = prompts.update(rowId(c.req.param('id')), input);
     return prompt ? c.json({ prompt }) : c.json({ error: 'not_found' }, 404);
   });
   app.delete('/api/prompts/:id', (c) =>
-    prompts.remove(promptId(c.req.param('id'))) ? c.json({ ok: true }) : c.json({ error: 'not_found' }, 404),
+    prompts.remove(rowId(c.req.param('id'))) ? c.json({ ok: true }) : c.json({ error: 'not_found' }, 404),
   );
   // Pastes a saved prompt on the Mac (clipboard + ⌘V), with Enter when `submit` is true. Only stored prompts:
   // the iPad names one by id and never sends text of its own here.
   app.post('/api/prompts/:id/paste', async (c) => {
-    const prompt = prompts.get(promptId(c.req.param('id')));
+    const prompt = prompts.get(rowId(c.req.param('id')));
     if (!prompt) return c.json({ error: 'not_found' }, 404);
     const { submit } = (await c.req.json().catch(() => ({}))) as { submit?: unknown };
     const started = Date.now();
@@ -229,6 +233,32 @@ export function createApp(options: AppOptions = {}) {
       events.update(logged.id, { status: 'error', error: message, durationMs: Date.now() - started });
       return c.json({ error: 'paste_failed', message }, 502);
     }
+  });
+
+  // Weekly routines (홈트, 책 읽기…). Every change answers with the whole list, so the iPad shows what is stored.
+  app.get('/api/routines', (c) => c.json(routines.list()));
+  app.post('/api/routines', async (c) => {
+    const input = parseRoutineInput(await c.req.json().catch(() => null));
+    if (!input.ok) return c.json({ error: 'bad_routine', message: input.error }, 400);
+    if (!routines.add(input)) return c.json({ error: 'too_many', message: `루틴은 ${MAX_ROUTINES}개까지예요` }, 400);
+    return c.json(routines.list(), 201);
+  });
+  app.put('/api/routines/:id', async (c) => {
+    const input = parseRoutineInput(await c.req.json().catch(() => null));
+    if (!input.ok) return c.json({ error: 'bad_routine', message: input.error }, 400);
+    return routines.update(rowId(c.req.param('id')), input) ? c.json(routines.list()) : c.json({ error: 'not_found' }, 404);
+  });
+  app.delete('/api/routines/:id', (c) =>
+    routines.remove(rowId(c.req.param('id'))) ? c.json(routines.list()) : c.json({ error: 'not_found' }, 404),
+  );
+  // Marks one day done or not: { done: true | false }. Only the last 7 days, so a forgotten check can be filled in.
+  app.put('/api/routines/:id/days/:date', async (c) => {
+    const { done } = ((await c.req.json().catch(() => null)) ?? {}) as { done?: unknown };
+    if (typeof done !== 'boolean') return c.json({ error: 'bad_check' }, 400);
+    const result = routines.check(rowId(c.req.param('id')), c.req.param('date'), done);
+    if (result === 'not_found') return c.json({ error: result }, 404);
+    if (result === 'bad_date') return c.json({ error: result, message: '최근 7일만 체크할 수 있어요' }, 400);
+    return c.json(routines.list());
   });
 
   // Allow / reject from the iPad for anything waiting for approval.

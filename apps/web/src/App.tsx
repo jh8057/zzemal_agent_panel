@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { DEFAULT_TAB, TABS, type TabId } from './tabs';
 import { useHealth, type ServerState } from './useHealth';
 import { useActivity } from './useActivity';
-import { useStudy } from './useStudy';
+import { clock, useStudy } from './useStudy';
+import { useRoutines } from './useRoutines';
+import { useToday } from './useToday';
 import { useIdle } from './useIdle';
 import { PanelTab } from './PanelTab';
 import { ActivityTab } from './ActivityTab';
@@ -45,8 +47,9 @@ function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
   const activity = useActivity();
   // An agent changing the timer (study_start / pause / stop over MCP) shows up as activity: reload right away.
   const study = useStudy(undefined, activity.events.find((e) => e.tool.startsWith('study_'))?.id);
+  const routines = useRoutines();
+  const today = useToday(study?.week.at(-1)?.date, study?.state);
   const current = TABS.find((t) => t.id === tab)!;
-  const index = TABS.indexOf(current);
   const now = useNow(10_000);
   const waiting = activity.events.filter((e) => e.status === 'waiting_approval').length;
 
@@ -59,43 +62,8 @@ function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
   }, [activity.newApproval]);
 
   return (
-    <div className={`app tab-${tab}`}>
-      <div className="atmosphere" aria-hidden="true" />
-      <header className="topbar">
-        <span className="brand">
-          <span className="brand-mark" aria-hidden="true" />
-          Agent <em>Panel</em>
-        </span>
-        <span className="topbar-right">
-          <time className="topbar-clock" dateTime={now.toISOString()}>
-            {now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })}
-          </time>
-          <span className={`server server-${server}`} role="status">
-            {SERVER_LABEL[server]}
-          </span>
-        </span>
-      </header>
-
-      <main className="content" aria-labelledby={`tab-${tab}`}>
-        {/* The dashboard is the clock itself, and the trackpad needs the room: their headings stay for screen readers only. */}
-        <div className={tab === 'dashboard' || tab === 'trackpad' ? 'page-head sr-only' : 'page-head'} key={tab}>
-          <span className="eyebrow">
-            {String(index + 1).padStart(2, '0')} — {current.eyebrow}
-          </span>
-          <h1>{current.label}</h1>
-          <p className="hint">{current.hint}</p>
-        </div>
-        {tab === 'panel' && <PanelTab study={study} />}
-        {tab === 'activity' && <ActivityTab events={activity.events} state={activity.state} focusId={activity.newApproval} />}
-        {tab === 'prompts' && <PromptsTab />}
-        {tab === 'trackpad' && <TrackpadTab />}
-        {tab === 'history' && <HistoryTab />}
-        {tab === 'dashboard' && <DashboardTab study={study} />}
-      </main>
-
-      <AgentCards cards={activity.cards} dismiss={activity.dismissCard} />
-
-      <nav className="tabbar" role="tablist" aria-label="화면">
+    <div className="app">
+      <nav className="rail" role="tablist" aria-label="화면">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -117,6 +85,38 @@ function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
           </button>
         ))}
       </nav>
+
+      {/* Foot of the rail (top line in portrait): the server, a running timer, and the time, which the dashboard has its own of. */}
+      <div className="status">
+        <span className={`server server-${server}`} role="status">
+          {SERVER_LABEL[server]}
+        </span>
+        {tab !== 'dashboard' && (
+          <>
+            {tab !== 'panel' && study?.state === 'running' && (
+              <button className="status-study" onClick={() => setTab('panel')}>
+                <span>순공 중</span> <span>{clock(study.runMs)}</span>
+              </button>
+            )}
+            <time dateTime={now.toISOString()}>
+              {now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })}
+            </time>
+          </>
+        )}
+      </div>
+
+      <main className={`content content-${tab}`} aria-labelledby={`tab-${tab}`} key={tab}>
+        {/* The rail already says which screen this is, so the heading is for screen readers only. */}
+        <h1 className="sr-only">{current.label}</h1>
+        {tab === 'panel' && <PanelTab study={study} routines={routines} />}
+        {tab === 'activity' && <ActivityTab events={activity.events} state={activity.state} focusId={activity.newApproval} />}
+        {tab === 'prompts' && <PromptsTab />}
+        {tab === 'trackpad' && <TrackpadTab />}
+        {tab === 'history' && <HistoryTab />}
+        {tab === 'dashboard' && <DashboardTab study={study} routines={routines} today={today} />}
+      </main>
+
+      <AgentCards cards={activity.cards} dismiss={activity.dismissCard} />
     </div>
   );
 }

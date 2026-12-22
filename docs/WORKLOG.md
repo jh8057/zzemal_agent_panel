@@ -71,6 +71,7 @@
 - R21 (PR #36): day's 순공 in the AI work log headings. Open: nothing.
 - R22 (PR #37, stacked on #35): goal days of the last 7 in `study_report`. Open: merge #35 first.
 - PR #34 (routines, other thread) is open; these PRs do not touch its files.
+- R23 (PR #34, from the owner's request): routines with a weekly target, day checks and an on-screen reminder (`routines`, `routine_checks`). Open: TickTick and calendar as sources wait for the owner; README screenshots do not show routines yet.
 
 ## 2026-12-22 (second extra run, 10:30 KST, owner asked)
 
@@ -84,3 +85,7 @@
 - R26 (PR #40, stacked on #38): shared `weekday()` in `format.ts`. Open: merge #38 first.
 - R27 (PR #41, stacked on #40): `session_list` MCP tool. Open: merge #38, #40, #41 in order.
 - Idea held back for the redesign: a "어제 50분 / 어제보다 10분 더" note on the timer card.
+
+## 2026-12-22 (redesign, owner asked)
+
+- R28 (PR #42, stacked on #34, includes #39): every screen redesigned as a ten-minute planner, light and dark; `spans` in `/api/study/history`; timer buttons on the Dashboard. Open: check on the real iPad; an icon already on the Home Screen keeps the old picture until it is added again.
