@@ -13,7 +13,13 @@ import type { EventStore } from './events.js';
  * - Notification logs "Claude needs you" (`notice`).
  * - Stop logs Claude's last answer (`reply`) and closes steps left running; SessionEnd closes them too.
  * The panel never answers with a decision, so hooks only observe and never change what Claude Code does.
+ *
+ * Codex hooks arrive the same way through `scripts/codex-hook.mjs` (Codex runs commands, not HTTP hooks),
+ * with these differences: rows are labelled `codex · <folder>`, file edits come as `apply_patch` with the patch
+ * in `tool_input.command`, PermissionRequest stands in for Notification, and Stop carries the answer itself.
  */
+export type HookSource = 'claude' | 'codex';
+
 export type HookInput = {
   hook_event_name?: unknown;
   session_id?: unknown;
@@ -51,12 +57,25 @@ const message = (s: string) => {
 
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : undefined);
 
-const isClaude = (agent: string) => agent === 'claude' || agent.startsWith('claude · ');
+const ownedBy = (source: HookSource, agent: string) => agent === source || agent.startsWith(`${source} · `);
 
-/** Agent label: "claude · <project folder>". */
-export function agentName(cwd: unknown): string {
+/** Agent label: "claude · <project folder>" (or "codex · …"). */
+export function agentName(cwd: unknown, source: HookSource = 'claude'): string {
   const dir = str(cwd)?.replace(/[\\/]+$/, '').split(/[\\/]/).pop();
-  return dir ? `claude · ${dir}` : 'claude';
+  return dir ? `${source} · ${dir}` : source;
+}
+
+const PATCH_FILE = /^\*\*\* (?:Update|Add|Delete) File: (.+)$/gm;
+
+/** Paths a Codex `apply_patch` touches, from its patch text. Empty when the text is not a patch. */
+export function patchFiles(patch: unknown): string[] {
+  if (typeof patch !== 'string' || !patch.trimStart().startsWith('*** Begin Patch')) return [];
+  const files: string[] = [];
+  for (const m of patch.matchAll(PATCH_FILE)) {
+    const f = m[1]!.trim();
+    if (f && !files.includes(f)) files.push(f);
+  }
+  return files;
 }
 
 /** One readable line for a tool's input: the command, path, pattern or URL, else the first string field. */
@@ -64,6 +83,10 @@ export function summarizeInput(input: unknown): string {
   if (typeof input === 'string') return oneLine(input);
   if (!input || typeof input !== 'object') return '';
   const o = input as Record<string, unknown>;
+  const patched = patchFiles(o.command);
+  if (patched.length) return oneLine(patched.join(', '));
+  // Codex may send a shell command as an argument list.
+  if (Array.isArray(o.command) && o.command.every((a) => typeof a === 'string')) return oneLine(o.command.join(' '));
   for (const key of ['command', 'file_path', 'notebook_path', 'path', 'pattern', 'url', 'query', 'description', 'prompt']) {
     const v = str(o[key]);
     if (v) return oneLine(v);
@@ -84,6 +107,9 @@ export function describeStep(tool: string, input: unknown): string | undefined {
   const o = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
   const description = str(o.description);
   if (description) return oneLine(description);
+  const patched = patchFiles(o.command);
+  if (patched.length === 1) return `${fileName(patched[0]!)} 고치기`;
+  if (patched.length > 1) return `${fileName(patched[0]!)} 외 ${patched.length - 1}개 고치기`;
   const file = str(o.file_path) ?? str(o.notebook_path);
   if (file) return `${fileName(file)} ${FILE_VERB[tool] ?? '다루기'}`;
   const pattern = str(o.pattern);
@@ -178,10 +204,11 @@ export class ClaudeHooks {
     private events: EventStore,
     private clock: () => number = Date.now,
     private transcript: TranscriptReader = readTranscript,
+    private source: HookSource = 'claude',
   ) {
     // After a restart the open map is empty, so rows left running by an earlier run can never finish: close them.
     for (const e of events.listOpen(MAX_OPEN)) {
-      if (isClaude(e.agent)) events.update(e.id, { status: 'error', error: '패널이 다시 시작돼서 결과를 받지 못했어요' });
+      if (ownedBy(source, e.agent)) events.update(e.id, { status: 'error', error: '패널이 다시 시작돼서 결과를 받지 못했어요' });
     }
   }
 
@@ -190,7 +217,7 @@ export class ClaudeHooks {
     const tool = str(input.tool_name);
     const id = str(input.tool_use_id);
     const session = str(input.session_id) ?? '';
-    const base = { agent: agentName(input.cwd), ...(session ? { session } : {}) };
+    const base = { agent: agentName(input.cwd, this.source), ...(session ? { session } : {}) };
 
     this.sweep();
 
@@ -236,6 +263,13 @@ export class ClaudeHooks {
       return;
     }
 
+    // Codex asks before running something: show it like Claude Code's "needs you" notification.
+    if (name === 'PermissionRequest') {
+      const what = tool ? this.stepText(tool, input.tool_input).input : '';
+      this.events.add({ ...base, kind: 'notice', tool: '알림', input: oneLine(`승인을 기다려요${what ? `: ${what}` : ''}`), status: 'ok' });
+      return;
+    }
+
     if (name === 'Stop') {
       this.closeSession(session, '끝나지 않고 멈췄어요');
       let reply = str(input.last_assistant_message);
@@ -258,7 +292,7 @@ export class ClaudeHooks {
     }
     const tracked = new Set([...this.open.values()].map((o) => o.eventId));
     for (const e of this.events.listOpen(MAX_OPEN)) {
-      if (isClaude(e.agent) && e.status === 'running' && !tracked.has(e.id) && Date.parse(e.time) <= cutoff) {
+      if (ownedBy(this.source, e.agent) && e.status === 'running' && !tracked.has(e.id) && Date.parse(e.time) <= cutoff) {
         this.events.update(e.id, { status: 'error', error: '응답이 없어 닫았어요' });
       }
     }

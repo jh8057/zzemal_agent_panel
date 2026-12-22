@@ -8,6 +8,7 @@ import {
   classifyFailure,
   describeStep,
   lastAssistantText,
+  patchFiles,
   STALE_MS,
   summarizeInput,
   summarizeResult,
@@ -174,5 +175,59 @@ describe('POST /api/hooks/claude', async () => {
     expect((await app.request('/api/hooks/claude', { method: 'POST', body: 'nope', headers })).status).toBe(400);
     expect((await app.request('/api/hooks/claude', { method: 'POST', body, headers })).status).toBe(200);
     expect(events.list()).toHaveLength(1);
+  });
+});
+
+describe('Codex hooks', () => {
+  const patch = '*** Begin Patch\n*** Update File: apps/web/src/App.tsx\n@@\n-a\n+b\n*** Add File: docs/new.md\n+hi\n*** End Patch\n';
+
+  it('labels rows codex, names patched files, and logs approvals and answers', async () => {
+    const events = new EventStore(':memory:');
+    const hooks = new ClaudeHooks(events, () => 0, async () => undefined, 'codex');
+    const cwd = '/Users/me/work/my-app';
+    await hooks.handle({ hook_event_name: 'UserPromptSubmit', session_id: 'c1', cwd, prompt: '버튼 고쳐줘' });
+    await hooks.handle({ hook_event_name: 'PreToolUse', session_id: 'c1', cwd, tool_name: 'apply_patch', tool_use_id: 'p1', tool_input: { command: patch } });
+    await hooks.handle({ hook_event_name: 'PostToolUse', session_id: 'c1', cwd, tool_name: 'apply_patch', tool_use_id: 'p1', tool_input: { command: patch }, tool_response: 'Success' });
+    await hooks.handle({ hook_event_name: 'PermissionRequest', session_id: 'c1', cwd, tool_name: 'Bash', tool_input: { command: 'npm install' } });
+    await hooks.handle({ hook_event_name: 'Stop', session_id: 'c1', cwd, last_assistant_message: '고쳤어요' });
+    const rows = events.list().reverse();
+    expect(rows.every((r) => r.agent === 'codex · my-app')).toBe(true);
+    expect(rows.map((r) => [r.kind ?? 'tool', r.input, r.status])).toEqual([
+      ['prompt', '버튼 고쳐줘', 'ok'],
+      ['tool', 'App.tsx 외 1개 고치기', 'ok'],
+      ['notice', '승인을 기다려요: npm install', 'ok'],
+      ['reply', '고쳤어요', 'ok'],
+    ]);
+    expect(rows[1]!.detail).toBe('apps/web/src/App.tsx, docs/new.md');
+  });
+
+  it('reads patches and argument lists', () => {
+    expect(patchFiles(patch)).toEqual(['apps/web/src/App.tsx', 'docs/new.md']);
+    expect(patchFiles('*** Update File: x')).toEqual([]);
+    expect(describeStep('apply_patch', { command: '*** Begin Patch\n*** Update File: a/b.ts\n*** End Patch' })).toBe('b.ts 고치기');
+    expect(summarizeInput({ command: ['git', 'status'] })).toBe('git status');
+    expect(agentName('/x/my-app', 'codex')).toBe('codex · my-app');
+  });
+
+  it('closes only its own rows left running by an earlier run', () => {
+    const events = new EventStore(':memory:');
+    const claude = events.add({ agent: 'claude · a', tool: 'Bash', input: 'x' });
+    const codex = events.add({ agent: 'codex · a', tool: 'Bash', input: 'y' });
+    new ClaudeHooks(events, () => 0, async () => undefined, 'codex');
+    const byId = new Map(events.list().map((e) => [e.id, e.status]));
+    expect(byId.get(codex.id)).toBe('error');
+    expect(byId.get(claude.id)).toBe('running');
+  });
+});
+
+describe('POST /api/hooks/codex', () => {
+  it('needs the token like the Claude route, and labels rows codex', async () => {
+    const events = new EventStore(':memory:');
+    const app = createApp({ events, mcpToken: 'tok', sweepMs: 0 });
+    const body = JSON.stringify(pre('k'));
+    expect((await app.request('/api/hooks/codex', { method: 'POST', body })).status).toBe(401);
+    const res = await app.request('/api/hooks/codex', { method: 'POST', body, headers: { authorization: 'Bearer tok' } });
+    expect(res.status).toBe(200);
+    expect(events.list()[0]).toMatchObject({ agent: 'codex · my-app', status: 'running' });
   });
 });

@@ -20,6 +20,7 @@ Design notes on what the panel may do, who may ask it, and what is still open. T
 ## Agents and approvals
 
 - Agents reach the panel through its own MCP server at `/mcp` (`show_card`, `request_approval`) and Claude Code hooks at `/api/hooks/claude`. Both need `Authorization: Bearer <PANEL_MCP_TOKEN>` when that token is set; the server warns at start when it is not.
+- Codex hooks reach `/api/hooks/codex` through `scripts/codex-hook.mjs`, with the same bearer token. The script only forwards the hook's JSON; it prints nothing and exits 0, so it never makes a decision for Codex. Codex itself asks the owner to trust each hook command (`/hooks`).
 - An approval request waits for a decision on the iPad. Anything not explicitly allowed counts as rejected: a timeout or a cancelled request.
 - Text from agents is clipped (1,500 characters) before it is stored or shown.
 

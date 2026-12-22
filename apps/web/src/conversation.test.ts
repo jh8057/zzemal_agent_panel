@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTurns, digest, elapsed, IDLE_AFTER_MS, RECENT_MS, splitAgent, STALE_MS, stepRaw, stepTitle, summarizeSessions, turnState } from './conversation';
+import { buildTurns, digest, elapsed, IDLE_AFTER_MS, RECENT_MS, splitAgent, STALE_MS, stepRaw, stepTitle, summarizeSessions, turnState, workKind } from './conversation';
 import { ev } from './test-utils';
 
 const at = (min: number) => new Date(Date.UTC(2026, 11, 15, 0, min)).toISOString();
@@ -100,5 +100,12 @@ describe('turn summary', () => {
     expect(stepTitle(ev(1, { tool: 'Read', input: '/a/b/App.tsx' }))).toBe('App.tsx 읽기');
     expect(stepTitle(ev(1, { tool: 'Bash', input: 'Run tests', detail: 'npm test' }))).toBe('Run tests');
     expect(elapsed(75_000)).toBe('1분 15초');
+  });
+});
+
+describe('Codex tools', () => {
+  it('counts apply_patch as an edit and spawn_agent as a subtask', () => {
+    expect(workKind('apply_patch')).toBe('edit');
+    expect(workKind('spawn_agent')).toBe('agent');
   });
 });
