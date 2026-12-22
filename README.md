@@ -86,6 +86,7 @@ The panel is also an MCP server, at `http://<panel>:8787/mcp` (Streamable HTTP).
 - `work_log` (optional `from`, `to` as YYYY-MM-DD, default the last 7 days, at most 62): the AI work log as Markdown (see History below), with the totals in `structuredContent`. Read-only.
 
 - `session_start` (`title`, optional `session`, `agent`) and `session_end` (`session`, optional `summary`, `agent`): mark an AI work session explicitly. It counts in today's AI session time from start to end, through quiet gaps, and the Dashboard shows sessions still open ("진행 중 1"). Pass your own session id (Claude Code's) so the session and its logged activity count once. Ending one shows a card with its length and your summary. A session nobody ends stops counting 12 hours after it started.
+- `session_list`: the declared AI sessions still open (newest first, with their ids, and those older than 12 hours marked `stale`) and the ones that ended today, so an agent can find a session to end. Read-only.
 
 So Claude Code can answer "오늘 얼마나 공부했어?", start the timer when you sit down, or end a session with the day's report.
 
