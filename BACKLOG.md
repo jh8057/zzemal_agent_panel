@@ -47,6 +47,7 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R26. (PR #40, stacked on #38) Cleanup (third extra run 2026-12-22, owner asked; server only while the panel redesign is open): one `weekday()` in the server's `format.ts`.
 - [x] R27. (PR #41, stacked on #40) Small: `session_list` MCP tool, open AI sessions (stale ones marked) and those ended today.
 - [x] R28. (PR #42, stacked on #34, includes #39) Redesign of every screen (owner asked, 2026-12-22): ten-minute planner look with light and dark themes, a side rail instead of the floating dock, today as a ten-minute grid on the Dashboard and in 기록, timer buttons on the Dashboard.
+- [x] R29. (PR #43) Effects (owner's pick after trying a test page, 2026-12-22): orange spreads when the timer starts, a stamp each 10 minutes. CSS only. Left out: the goal wave (the owner did not like it) and Three.js; use 3D later only where it means something, and without stutter.
 
 ## Phase 2 (needs the Mac mini)
 

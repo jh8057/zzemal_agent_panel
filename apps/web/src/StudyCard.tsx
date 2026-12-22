@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { LiveStudy } from './useStudy';
 import { clock, duration, goalLabel } from './useStudy';
+import { useJustStarted } from './Effects';
 import { TenMinuteBlocks, useTenMinuteMark } from './TenMinutes';
 import { BREAK_AFTER_MS, BREAK_CHOICES } from './BreakNudge';
 
@@ -95,10 +96,11 @@ function StudyActions({ study }: { study: LiveStudy }) {
 /** Start/pause/stop for the 순공 timer, with the current run and today's total. */
 export function StudyCard({ study }: { study: LiveStudy | null }) {
   const mark = useTenMinuteMark(study ? study.runMs : null, study?.state === 'running');
+  const started = useJustStarted(study?.state);
   if (!study) return null;
   const { state } = study;
   return (
-    <section className={`study-card study-${state}`} aria-label="순공 타이머">
+    <section className={`study-card study-${state}${started ? ' starting' : ''}`} aria-label="순공 타이머">
       <div className="study-head">
         <h2>순공 타이머</h2>
         <span className="study-state">{STATE_LABEL[state]}</span>
@@ -106,7 +108,7 @@ export function StudyCard({ study }: { study: LiveStudy | null }) {
       <p className="study-clock" aria-live="off">{clock(study.runMs)}</p>
       {state !== 'idle' && (
         <div className="study-blocks">
-          <TenMinuteBlocks ms={study.runMs} live={state === 'running'} label="이번 회차" />
+          <TenMinuteBlocks ms={study.runMs} live={state === 'running'} stamp={mark !== null} label="이번 회차" />
           {mark !== null && (
             <span className="ten-mark" role="status" key={mark}>
               {mark}분 달성
@@ -139,14 +141,20 @@ export function StudyCard({ study }: { study: LiveStudy | null }) {
 
 const DAY_LABEL = ['일', '월', '화', '수', '목', '금', '토'];
 
-/** Dashboard strip: today's 순공 and AI session time, with the last 7 days as small bars and the timer's buttons. */
-export function StudyStrip({ study }: { study: LiveStudy | null }) {
+/** Dashboard strip: today's 순공 and AI session time, with the last 7 days as small bars and the timer's buttons. `mark`: minutes just reached. */
+export function StudyStrip({ study, mark = null }: { study: LiveStudy | null; mark?: number | null }) {
+  const started = useJustStarted(study?.state);
   if (!study || study.week.length === 0) return null;
   const max = Math.max(...study.week.map((d) => d.ms), 60 * 60_000);
   return (
-    <section className={`study-strip study-${study.state}`} aria-label="스터디 메이트">
+    <section className={`study-strip study-${study.state}${started ? ' starting' : ''}`} aria-label="스터디 메이트">
       <div className="strip-stat strip-study">
         <span className="strip-label">{study.state === 'running' ? '순공 중' : '오늘 순공'}</span>
+        {mark !== null && (
+          <span className="ten-mark" role="status" key={mark}>
+            {mark}분 달성
+          </span>
+        )}
         <strong>{study.state === 'running' ? clock(study.runMs) : duration(study.todayMs)}</strong>
         {study.state === 'running' && <span className="strip-sub">오늘 {duration(study.todayMs)}</span>}
         {study.goalMs ? <StripGoal todayMs={study.todayMs} goalMs={study.goalMs} /> : null}

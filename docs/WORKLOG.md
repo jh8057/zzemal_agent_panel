@@ -89,3 +89,4 @@
 ## 2026-12-22 (redesign, owner asked)
 
 - R28 (PR #42, stacked on #34, includes #39): every screen redesigned as a ten-minute planner, light and dark; `spans` in `/api/study/history`; timer buttons on the Dashboard. Open: check on the real iPad; an icon already on the Home Screen keeps the old picture until it is added again.
+- R29 (PR #43): start and 10-minute effects, CSS only. Three.js was measured and left out: about 137 kB gzipped on top of 86 kB, and 2 to 3 dropped frames on first show. Open: check on the real iPad.
