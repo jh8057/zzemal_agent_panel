@@ -23,7 +23,7 @@ Demo mode uses a fresh database in a temp folder (nothing is written to `data/`)
 | **Dashboard** | **나무 (Study tree)** |
 | ![Dashboard tab: clock, today's study with the timer button, the day as ten-minute cells, routines](docs/screenshots/dashboard.jpg) | ![나무 tab: a 3D persimmon tree grown from the month's study](docs/screenshots/tree.jpg) |
 
-Screenshots come from `node scripts/screenshots.mjs` against a running demo (needs Playwright). Everything in them is fake data.
+Screenshots come from `node scripts/screenshots.mjs` against a running demo (needs Playwright). Everything in them is fake data. `node scripts/check-activity-layout.mjs` checks the same way that the Activity tab fits iPad screens (portrait and landscape, light and dark): the page does not scroll, and the 세션 and 대화 columns scroll on their own.
 
 ## What it does (planned MVP)
 
@@ -70,7 +70,7 @@ The Panel tab shows the buttons listed in [`panel.config.json`](panel.config.jso
 
 The server stores agent tool calls in SQLite (`data/panel.sqlite`, git-ignored; override with `PANEL_DB`) using Node's built-in `node:sqlite`, so Node 22.13 or newer is needed (Node prints an "experimental" warning for it; that is expected). `GET /api/events` lists recent calls and `GET /api/events/stream` is a Server-Sent Events stream: one `snapshot` (the 50 newest calls plus every call still running or waiting for approval, newest first), then an `event` each time a call starts or changes. Panel button presses are recorded too, as agent `panel`.
 
-The Activity tab groups rows into conversations. At the top, one card per recent session (or agent) shows its state (**작업 중** working, **확인 필요** needs you, **완료** done, **실패** failed, **대기** idle), the current request and what it is doing now. Below, a feed of turns: the request, what it is doing now, a summary (time taken, how many edits / commands / reads / web calls, the files it changed, real failures) and the answer. Raw tool calls stay folded under "단계 N개 모두 보기" (plain-language title, raw command in small type, result, duration). Long messages are clamped until tapped. Steps still "running" after 30 minutes count as idle. A normal run shows only real activity (Claude Code hooks, agents using the panel MCP server, button presses). Made-up activity runs only in `npm run demo`.
+The Activity tab groups rows into conversations and fits the screen: approval cards on top, then two columns, **세션** and **대화** (one above the other in portrait), each scrolling on its own. One card per recent session (or agent) shows its state (**작업 중** working, **확인 필요** needs you, **완료** done, **실패** failed, **대기** idle), the current request and what it is doing now. The 대화 column is a feed of turns: the request, what it is doing now, a summary (time taken, how many edits / commands / reads / web calls, the files it changed, real failures) and the answer. Raw tool calls stay folded under "단계 N개 모두 보기" (plain-language title, raw command in small type, result, duration). Long messages are clamped until tapped. Steps still "running" after 30 minutes count as idle. A normal run shows only real activity (Claude Code hooks, agents using the panel MCP server, button presses). Made-up activity runs only in `npm run demo`.
 
 ## Panel MCP server (for agents)
 
