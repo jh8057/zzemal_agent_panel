@@ -128,11 +128,12 @@ describe('study tools on the panel MCP server', () => {
     expect(res.structuredContent).toMatchObject({
       todayMinutes: 90,
       weekMinutes: 150,
+      yesterdayMinutes: 60,
       pastAverageMinutes: 10,
       studyDays: 2,
       bestDay: { date: '2026-12-17', minutes: 90 },
     });
-    expect(shown[0]).toContain('오늘 순공 1시간 30분 · 지난 6일 평균 10분 (+1시간 20분)');
+    expect(shown[0]).toContain('오늘 순공 1시간 30분 · 지난 6일 평균 10분 (+1시간 20분) · 어제 1시간 0분 (+30분)');
   });
 });
 

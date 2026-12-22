@@ -27,6 +27,8 @@ export type StudyReport = {
   runMinutes: number;
   todayMinutes: number;
   weekMinutes: number;
+  /** Yesterday's 순공 (the day before today in `week`). */
+  yesterdayMinutes: number;
   /** Average of the 6 days before today, in minutes. */
   pastAverageMinutes: number;
   bestDay: { date: string; minutes: number } | null;
@@ -47,10 +49,12 @@ export function studyReport(s: StudySummary): StudyReport {
   const best = s.week.reduce<{ date: string; ms: number } | null>((b, d) => (d.ms > 0 && (!b || d.ms > b.ms) ? d : b), null);
   const weekMs = s.week.reduce((sum, d) => sum + d.ms, 0);
   const diff = s.todayMs - pastAverage;
+  const yesterdayMs = s.week.length >= 2 ? s.week[s.week.length - 2].ms : 0;
+  const vsYesterday = s.todayMs - yesterdayMs; // shown only when yesterday had 순공, like the timer card
 
   const lines = [
     `지금: ${STATE[s.state]}${s.state === 'idle' ? '' : ` (이번 회차 ${duration(s.runMs)})`}`,
-    `오늘 순공 ${duration(s.todayMs)} · 지난 6일 평균 ${duration(pastAverage)} (${diff >= 0 ? '+' : '-'}${duration(Math.abs(diff))})`,
+    `오늘 순공 ${duration(s.todayMs)} · 지난 6일 평균 ${duration(pastAverage)} (${diff >= 0 ? '+' : '-'}${duration(Math.abs(diff))})${yesterdayMs >= MIN ? ` · 어제 ${duration(yesterdayMs)} (${vsYesterday >= 0 ? '+' : '-'}${duration(Math.abs(vsYesterday))})` : ''}`,
     `최근 7일 합계 ${duration(weekMs)} · 공부한 날 ${s.week.filter((d) => d.ms > 0).length}일${best ? ` · 가장 많이 한 날 ${best.date} ${duration(best.ms)}` : ''}`,
     `오늘 AI 세션 ${duration(s.ai.todayMs)} (${s.ai.sessions}회${s.ai.open ? `, 진행 중 ${s.ai.open}` : ''})`,
   ];
@@ -66,6 +70,7 @@ export function studyReport(s: StudySummary): StudyReport {
     runMinutes: minutes(s.runMs),
     todayMinutes: minutes(s.todayMs),
     weekMinutes: minutes(weekMs),
+    yesterdayMinutes: minutes(yesterdayMs),
     pastAverageMinutes: minutes(pastAverage),
     bestDay: best ? { date: best.date, minutes: minutes(best.ms) } : null,
     studyDays: s.week.filter((d) => d.ms > 0).length,
@@ -366,6 +371,7 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
         runMinutes: z.number(),
         todayMinutes: z.number(),
         weekMinutes: z.number(),
+        yesterdayMinutes: z.number(),
         pastAverageMinutes: z.number(),
         bestDay: z.object({ date: z.string(), minutes: z.number() }).nullable(),
         studyDays: z.number(),
