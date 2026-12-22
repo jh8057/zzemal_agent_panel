@@ -46,7 +46,7 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R25. (PR #39) Small: 공부한 날 on the 기록 tab shows the average per day studied.
 - [x] R26. (PR #40, stacked on #38) Cleanup (third extra run 2026-12-22, owner asked; server only while the panel redesign is open): one `weekday()` in the server's `format.ts`.
 - [x] R27. (PR #41, stacked on #40) Small: `session_list` MCP tool, open AI sessions (stale ones marked) and those ended today.
-- [x] R28. (PR #PRNUM, stacked on #34, includes #39) Redesign of every screen (owner asked, 2026-12-22): ten-minute planner look with light and dark themes, a side rail instead of the floating dock, today as a ten-minute grid on the Dashboard and in 기록, timer buttons on the Dashboard.
+- [x] R28. (PR #42, stacked on #34, includes #39) Redesign of every screen (owner asked, 2026-12-22): ten-minute planner look with light and dark themes, a side rail instead of the floating dock, today as a ten-minute grid on the Dashboard and in 기록, timer buttons on the Dashboard.
 
 ## Phase 2 (needs the Mac mini)
 
