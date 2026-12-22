@@ -115,4 +115,4 @@
 
 ## 2026-12-23 (owner asked, interactive, activity tags)
 
-- R37 (PR #PRNUM): activity tags for 순공. A tag is stored by name on each study segment, so removing one never changes the past; older databases get the new column on start. Open: time recorded before this has no tag, and past runs cannot be retagged yet.
+- R37 (PR #52): activity tags for 순공. A tag is stored by name on each study segment, so removing one never changes the past; older databases get the new column on start. Open: time recorded before this has no tag, and past runs cannot be retagged yet.

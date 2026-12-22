@@ -55,7 +55,7 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R34. (PR #50) Small (nightly run 2026-12-23): retake README screenshots with the new panel buttons and starter prompts.
 - [x] R35. (PR #51) Small (extra run 2026-12-23 morning, owner asked): "승인 대기 N개" next to 실시간 when more than one approval waits.
 - [x] R36. (PR #51) Small: `study_report` adds yesterday's 순공 next to today's (`yesterdayMinutes`).
-- [x] R37. (PR #PRNUM) Activity tags for 순공 (owner's pick, 2026-12-23): 이력서 작성, 개발, 글쓰기, 책읽기 to start with, add and remove on the timer card; time by tag on the timer card, in 기록 (day, run, week, month) and in `study_report` / `study_history`; `study_tag` MCP tool.
+- [x] R37. (PR #52) Activity tags for 순공 (owner's pick, 2026-12-23): 이력서 작성, 개발, 글쓰기, 책읽기 to start with, add and remove on the timer card; time by tag on the timer card, in 기록 (day, run, week, month) and in `study_report` / `study_history`; `study_tag` MCP tool.
 
 ## Phase 2 (needs the Mac mini)
 
