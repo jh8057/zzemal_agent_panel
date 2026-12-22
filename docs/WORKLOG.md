@@ -72,3 +72,9 @@
 - R22 (PR #37, stacked on #35): goal days of the last 7 in `study_report`. Open: merge #35 first.
 - PR #34 (routines, other thread) is open; these PRs do not touch its files.
 - R23 (PR #34, from the owner's request): routines with a weekly target, day checks and an on-screen reminder (`routines`, `routine_checks`). Open: TickTick and calendar as sources wait for the owner; README screenshots do not show routines yet.
+
+## 2026-12-22 (second extra run, 10:30 KST, owner asked)
+
+- R24 (PR #38): `study_history` MCP tool. Open: nothing.
+- R25 (PR #39): average per study day on the 기록 tab. Open: nothing.
+- R23 is left to the routines PR #34 (other thread).

@@ -42,6 +42,8 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R21. (PR #36) Small: each day's 순공 next to its AI time in the AI work log.
 - [x] R22. (PR #37, stacked on #35) Small: `study_report` says how many of the last 7 days reached the daily goal (`goalDays`).
 - [x] R23. (PR #34) Routines (owner's idea, 2026-12-22): weekly habits typed in on the iPad (홈트 twice a week, 책 읽기, 다이어리), checked off on the Dashboard or per day on the Panel tab, lit up after a reminder time. `/api/routines`.
+- [x] R24. (PR #38) Small (second extra run 2026-12-22, owner asked; R23 is the routines PR #34): `study_history` MCP tool, 순공 and AI time per day for agents.
+- [x] R25. (PR #39) Small: 공부한 날 on the 기록 tab shows the average per day studied.
 
 ## Phase 2 (needs the Mac mini)
 
