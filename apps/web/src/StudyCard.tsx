@@ -7,6 +7,16 @@ import { BREAK_AFTER_MS, BREAK_CHOICES } from './BreakNudge';
 
 const STATE_LABEL = { idle: '대기', running: '순공 중', paused: '일시정지' } as const;
 
+/**
+ * Today next to yesterday, for the timer card: "어제 50분" until today passes it, then "어제보다 10분 더".
+ * Null when yesterday had no 순공.
+ */
+export function vsYesterday(todayMs: number, yesterdayMs: number): string | null {
+  if (yesterdayMs < 60_000) return null;
+  const more = todayMs - yesterdayMs;
+  return more >= 60_000 ? `어제보다 ${duration(more)} 더` : `어제 ${duration(yesterdayMs)}`;
+}
+
 /** Goals the card offers, in minutes. */
 export const GOAL_CHOICES = [60, 90, 120, 180, 240, 300, 360];
 
@@ -99,6 +109,8 @@ export function StudyCard({ study }: { study: LiveStudy | null }) {
   const started = useJustStarted(study?.state);
   if (!study) return null;
   const { state } = study;
+  // The week ends with today, so yesterday is the one before it.
+  const yesterday = study.week.length >= 2 ? vsYesterday(study.todayMs, study.week[study.week.length - 2].ms) : null;
   return (
     <section className={`study-card study-${state}${started ? ' starting' : ''}`} aria-label="순공 타이머">
       <div className="study-head">
@@ -132,6 +144,7 @@ export function StudyCard({ study }: { study: LiveStudy | null }) {
       <StudyActions study={study} />
       <p className="study-today">
         오늘 순공 <strong>{duration(study.todayMs)}</strong> · AI 세션 <strong>{duration(study.ai.todayMs)}</strong>
+        {yesterday && <small className="study-vs"> · {yesterday}</small>}
       </p>
       <StudyGoal study={study} />
       {study.error && <p className="study-error" role="alert">{study.error}</p>}
