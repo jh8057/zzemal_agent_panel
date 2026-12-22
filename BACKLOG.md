@@ -59,5 +59,4 @@ Nightly runs skip these (2026-12-18): each needs the Mac mini, the iPad, ESP32 h
 - [ ] ESP32 mood lamp MCP server button; optional small ESP32 status display fed by the same event stream.
 - [ ] Real Mac executors for items 7 and 8: `open`/Shortcuts for quick actions, and pointer and key input (needs macOS Accessibility permission). Behind the pairing code.
 - [ ] Optional remote access (private network) after checking cost.
-- [ ] Routines from TickTick (needs the owner's go-ahead and an API token in `.env`): TickTick has an official MCP server (`https://mcp.ticktick.com`, OAuth or bearer token) with `list_habits`, `get_habit_checkins` and `upsert_habit_checkins`, so habits could be read and checked off from the panel.
-- [ ] Routines from a calendar (needs the owner's go-ahead and calendar access): show today's matching events next to the routines.
+- Routines stay typed in on the panel (owner's choice, 2026-12-22): no TickTick or calendar import.
