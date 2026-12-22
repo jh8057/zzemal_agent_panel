@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { CardBus } from './cards.js';
 import type { EventStore } from './events.js';
 import { duration, goalLabel } from './format.js';
-import { GOAL_MAX_MINUTES, GOAL_MIN_MINUTES, type StudyStore, type StudySummary } from './study.js';
+import { BREAK_MAX_MINUTES, BREAK_MIN_MINUTES, GOAL_MAX_MINUTES, GOAL_MIN_MINUTES, type StudyStore, type StudySummary } from './study.js';
 import { lastDays, parseRange, workLog } from './workLog.js';
 
 export type StudyToolDeps = {
@@ -78,6 +78,8 @@ const statusShape = {
   aiMinutes: z.number(),
   aiSessions: z.number(),
   goalMinutes: z.number().nullable(),
+  /** Break nudge interval, null when off. */
+  breakMinutes: z.number().nullable(),
 };
 const status = (s: StudySummary) => ({
   state: s.state,
@@ -86,6 +88,7 @@ const status = (s: StudySummary) => ({
   aiMinutes: Math.floor(s.ai.todayMs / MIN),
   aiSessions: s.ai.sessions,
   goalMinutes: s.goalMs === null ? null : Math.floor(s.goalMs / MIN),
+  breakMinutes: s.breakMs === null ? null : Math.floor(s.breakMs / MIN),
 });
 const statusText = (s: StudySummary) =>
   `${STATE[s.state]} · 이번 회차 ${duration(s.runMs)} · 오늘 순공 ${duration(s.todayMs)} · 오늘 AI 세션 ${duration(s.ai.todayMs)} (${s.ai.sessions}회)${s.goalMs ? ` · 오늘 목표 ${goalLabel(s.goalMs)}` : ''}`;
@@ -176,6 +179,31 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
       const lines = [`오늘 순공 ${duration(s.todayMs)}${s.goalMs ? ` · ${Math.min(100, Math.floor((s.todayMs / s.goalMs) * 100))}%` : ''}`];
       cards.show({ agent, level: 'info', title, lines });
       events.add({ agent, tool: 'study_goal', input: title, status: 'ok', result: statusText(s) });
+      return { content: [{ type: 'text', text: statusText(s) }], structuredContent: status(s) };
+    },
+  );
+
+  server.registerTool(
+    'study_break',
+    {
+      title: 'Set the break reminder interval',
+      description: `Sets after how many minutes of 순공 without a pause the timer card suggests a break (${BREAK_MIN_MINUTES} to ${BREAK_MAX_MINUTES}), or turns it off with minutes: 0. Shows a card on the iPad.`,
+      inputSchema: {
+        minutes: z
+          .number()
+          .int()
+          .refine((m) => m === 0 || (m >= BREAK_MIN_MINUTES && m <= BREAK_MAX_MINUTES), `0, or ${BREAK_MIN_MINUTES} to ${BREAK_MAX_MINUTES}`)
+          .describe('Minutes of study before a break reminder, or 0 to turn it off'),
+        agent: agentName,
+      },
+      outputSchema: statusShape,
+    },
+    async ({ minutes, agent }) => {
+      study.setBreakAfter(minutes);
+      const s = summary();
+      const title = minutes === 0 ? `${agent}: 쉬는 시간 알림 끔` : `${agent}: ${goalLabel(minutes * MIN)}마다 쉬는 시간 알림`;
+      cards.show({ agent, level: 'info', title, lines: [`이번 회차 ${duration(s.runMs)}`] });
+      events.add({ agent, tool: 'study_break', input: title, status: 'ok', result: statusText(s) });
       return { content: [{ type: 'text', text: statusText(s) }], structuredContent: status(s) };
     },
   );

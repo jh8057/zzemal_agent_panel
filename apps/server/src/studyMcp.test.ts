@@ -86,6 +86,33 @@ describe('study tools on the panel MCP server', () => {
     expect(shown[1].title).toBe('claude: 하루 목표 지움');
   });
 
+  it('lets an agent set and turn off the break reminder, with a card and an activity row', async () => {
+    const c = clock(at(9));
+    const events = new EventStore(':memory:', c.now);
+    const study = new StudyStore(':memory:', c.now);
+    const cards = new CardBus(c.now);
+    const shown: string[] = [];
+    cards.subscribe((card) => shown.push(card.title));
+    const app = createApp({ now: c.now, events, study, cards, sweepMs: 0 });
+    const agent = await agentFor(app);
+    clients.push(agent);
+
+    expect((await agent.callTool({ name: 'study_status', arguments: {} })).structuredContent).toMatchObject({ breakMinutes: 50 });
+    const set = await agent.callTool({ name: 'study_break', arguments: { minutes: 25, agent: 'claude' } });
+    expect(set.structuredContent).toMatchObject({ breakMinutes: 25 });
+    expect((await (await app.request('/api/study')).json()).breakMs).toBe(25 * MIN);
+    expect(shown[0]).toBe('claude: 25분마다 쉬는 시간 알림');
+    expect(events.list()[0]).toMatchObject({ tool: 'study_break', agent: 'claude' });
+
+    // Out of range is refused and changes nothing.
+    expect((await agent.callTool({ name: 'study_break', arguments: { minutes: 5 } })).isError).toBe(true);
+    expect(study.breakAfter()).toBe(25 * MIN);
+
+    const off = await agent.callTool({ name: 'study_break', arguments: { minutes: 0, agent: 'claude' } });
+    expect(off.structuredContent).toMatchObject({ breakMinutes: null });
+    expect(shown[1]).toBe('claude: 쉬는 시간 알림 끔');
+  });
+
   it('reports the day and can show the report on the iPad', async () => {
     const c = clock(at(21));
     const study = new StudyStore(':memory:', c.now);
