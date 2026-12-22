@@ -124,6 +124,8 @@ export type HistorySession = { id: string; agent: string; title: string; started
 export type Span = { start: string; end: string };
 export type HistoryDay = {
   date: string;
+  /** When the day began on the server; missing from older servers, like `spans`. */
+  start?: string;
   ms: number;
   runs: { start: string; end: string; ms: number }[];
   ai: { ms: number; sessions: number; declared: HistorySession[] };

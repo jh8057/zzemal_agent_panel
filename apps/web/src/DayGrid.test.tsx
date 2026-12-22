@@ -7,6 +7,7 @@ const at = (h: number, m: number) => new Date(2026, 11, 16, h, m);
 const span = (h1: number, m1: number, h2: number, m2: number) => ({ start: at(h1, m1).toISOString(), end: at(h2, m2).toISOString() });
 const day: HistoryDay = {
   date: '2026-12-16',
+  start: at(0, 0).toISOString(),
   ms: 35 * 60_000,
   runs: [],
   ai: { ms: 10 * 60_000, sessions: 1, declared: [] },
@@ -29,6 +30,14 @@ describe('DayGrid', () => {
     expect(container.querySelectorAll('.cell-ai')).toHaveLength(2);
     const cells = [...container.querySelectorAll('.cell')];
     expect(cells.findIndex((c) => c.classList.contains('now'))).toBe(10 * 6 + 1);
+  });
+
+  it('places spans by the server\'s midnight when this device is in another time zone', () => {
+    // The server's day began 9 hours before this device's.
+    const start = new Date(at(0, 0).getTime() - 9 * 3600_000).toISOString();
+    const { container } = render(<DayGrid day={{ ...day, start, spans: { study: [span(9, 0, 9, 10)], ai: [] } }} title="오늘 하루" />);
+    const cells = [...container.querySelectorAll('.cell')];
+    expect(cells.findIndex((c) => c.querySelector('.cell-study'))).toBe(18 * 6);
   });
 
   it('stays away when the server is too old to send spans', () => {

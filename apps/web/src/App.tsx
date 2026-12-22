@@ -48,7 +48,7 @@ function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
   // An agent changing the timer (study_start / pause / stop over MCP) shows up as activity: reload right away.
   const study = useStudy(undefined, activity.events.find((e) => e.tool.startsWith('study_'))?.id);
   const routines = useRoutines();
-  const today = useToday(study?.state);
+  const today = useToday(study?.week.at(-1)?.date, study?.state);
   const current = TABS.find((t) => t.id === tab)!;
   const now = useNow(10_000);
   const waiting = activity.events.filter((e) => e.status === 'waiting_approval').length;

@@ -24,9 +24,10 @@ const mark = (c: [number, number]) => ({ '--a': `${c[0] * 100}%`, '--b': `${(1 -
  * 순공 colours the cell, an open AI session underlines it. `now` outlines the current cell.
  */
 export const DayGrid = memo(function DayGrid({ day, title, now }: { day: HistoryDay; title: string; now?: number }) {
-  if (!day.spans) return null;
+  if (!day.spans || !day.start) return null;
   const { study, ai } = day.spans;
-  const [y, m, d] = day.date.split('-').map(Number);
+  // Hours are the server's, counted from its midnight, whatever time zone this device is in.
+  const midnight = Date.parse(day.start);
   return (
     <section className="day-grid" aria-label={title}>
       <header className="day-grid-head">
@@ -36,12 +37,13 @@ export const DayGrid = memo(function DayGrid({ day, title, now }: { day: History
       </header>
       <div className="hours" aria-hidden="true">
         {Array.from({ length: 24 }, (_, h) => {
-          const current = now !== undefined && now >= new Date(y, m - 1, d, h).getTime() && now < new Date(y, m - 1, d, h + 1).getTime();
+          const hour = midnight + h * 6 * CELL_MS;
+          const current = now !== undefined && now >= hour && now < hour + 6 * CELL_MS;
           return (
             <div key={h} className={current ? 'hour current' : 'hour'}>
               <span className="hour-label">{h}</span>
               {Array.from({ length: 6 }, (_, i) => {
-                const from = new Date(y, m - 1, d, h, i * 10).getTime();
+                const from = hour + i * CELL_MS;
                 const s = cover(study, from);
                 const a = cover(ai, from);
                 const isNow = now !== undefined && now >= from && now < from + CELL_MS;

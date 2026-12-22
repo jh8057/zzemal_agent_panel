@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'react';
 import { fetchHistory, type HistoryDay } from './api';
-import { dayKey } from './useNow';
 
 /**
  * Today's history for the dashboard's day grid, reloaded every `refreshMs` and whenever `refreshKey` changes
- * (the timer started or stopped). Null until it loads; a failed reload keeps what was there.
+ * (the timer started or stopped). `date` is the server's today, which can differ from this device's. Null until it loads; a failed reload keeps what was there.
  */
-export function useToday(refreshKey?: unknown, refreshMs = 60_000): HistoryDay | null {
+export function useToday(date: string | undefined, refreshKey?: unknown, refreshMs = 60_000): HistoryDay | null {
   const [day, setDay] = useState<HistoryDay | null>(null);
   useEffect(() => {
+    if (!date) return;
     let alive = true;
     const load = () => {
-      const key = dayKey(new Date());
-      fetchHistory(key, key)
+      fetchHistory(date, date)
         .then((h) => alive && setDay(h.days[0] ?? null))
         .catch(() => {});
     };
@@ -22,6 +21,6 @@ export function useToday(refreshKey?: unknown, refreshMs = 60_000): HistoryDay |
       alive = false;
       clearInterval(t);
     };
-  }, [refreshKey, refreshMs]);
+  }, [date, refreshKey, refreshMs]);
   return day;
 }

@@ -23,11 +23,11 @@ describe('App', () => {
   });
 
   it('fills the day grid on the dashboard from today\'s history', async () => {
-    const d = new Date();
-    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9);
-    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    // The server's today, from the study summary, not this device's.
+    const date = study.week.at(-1)!.date;
+    const start = new Date(2026, 11, 15, 9);
     const spans = { study: [{ start: start.toISOString(), end: new Date(start.getTime() + 20 * 60_000).toISOString() }], ai: [] };
-    const history = { days: [{ date, ms: 20 * 60_000, runs: [], ai: { ms: 0, sessions: 0, declared: [] }, spans }], streak: { current: 1, longest: 1 } };
+    const history = { days: [{ date, start: new Date(2026, 11, 15).toISOString(), ms: 20 * 60_000, runs: [], ai: { ms: 0, sessions: 0, declared: [] }, spans }], streak: { current: 1, longest: 1 } };
     vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === `/api/study/history?from=${date}&to=${date}` ? new Response(JSON.stringify(history)) : apiFetch(url))));
     render(<App />);
     const grid = await screen.findByRole('region', { name: '오늘 하루' });

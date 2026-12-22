@@ -60,6 +60,7 @@ describe('study history', () => {
     const app = createApp({ now, study, events, sweepMs: 0 });
     const h = await (await app.request('/api/study/history?from=2026-12-20&to=2026-12-20')).json();
     expect(h.days[0].runs).toHaveLength(1);
+    expect(h.days[0].start).toBe(at(20, 0).toISOString());
     expect(h.days[0].spans).toEqual({
       study: [
         { start: at(20, 9).toISOString(), end: at(20, 9, 20).toISOString() },

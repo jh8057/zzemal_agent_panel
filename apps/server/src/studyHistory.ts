@@ -7,6 +7,8 @@ export type HistorySession = { id: string; agent: string; title: string; started
 export type Span = { start: string; end: string };
 export type HistoryDay = {
   date: string;
+  /** When the day began on the server, so the iPad places `spans` right even in another time zone. */
+  start: string;
   /** 순공 that day (runs clipped to the day). */
   ms: number;
   runs: HistoryRun[];
@@ -77,6 +79,7 @@ export function studyHistory(study: StudyStore, events: EventStore, from: Date, 
     const ai = a < now.getTime() ? aiSpans(activity, day, new Date(b), undefined, sessionsToday) : { spans: [], sessions: 0 };
     days.push({
       date: dateKey(day),
+      start: day.toISOString(),
       ms: dayRuns.reduce((sum, r) => sum + r.ms, 0),
       runs: dayRuns.map((r) => ({ start: new Date(r.start).toISOString(), end: new Date(r.end).toISOString(), ms: r.ms })),
       ai: {
