@@ -44,6 +44,8 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R23. (PR #34) Routines (owner's idea, 2026-12-22): weekly habits typed in on the iPad (홈트 twice a week, 책 읽기, 다이어리), checked off on the Dashboard or per day on the Panel tab, lit up after a reminder time. `/api/routines`.
 - [x] R24. (PR #38) Small (second extra run 2026-12-22, owner asked; R23 is the routines PR #34): `study_history` MCP tool, 순공 and AI time per day for agents.
 - [x] R25. (PR #39) Small: 공부한 날 on the 기록 tab shows the average per day studied.
+- [x] R26. (PR #40, stacked on #38) Cleanup (third extra run 2026-12-22, owner asked; server only while the panel redesign is open): one `weekday()` in the server's `format.ts`.
+- [x] R27. (PR #41, stacked on #40) Small: `session_list` MCP tool, open AI sessions (stale ones marked) and those ended today.
 - [x] R28. (PR #PRNUM, stacked on #34, includes #39) Redesign of every screen (owner asked, 2026-12-22): ten-minute planner look with light and dark themes, a side rail instead of the floating dock, today as a ten-minute grid on the Dashboard and in 기록, timer buttons on the Dashboard.
 
 ## Phase 2 (needs the Mac mini)

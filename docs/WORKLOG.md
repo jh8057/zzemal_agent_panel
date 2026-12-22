@@ -79,6 +79,13 @@
 - R25 (PR #39): average per study day on the 기록 tab. Open: nothing.
 - R23 is left to the routines PR #34 (other thread).
 
+## 2026-12-22 (third extra run, 11:15 KST, owner asked)
+
+- Server only, so it stays clear of the panel redesign thread and PR #34.
+- R26 (PR #40, stacked on #38): shared `weekday()` in `format.ts`. Open: merge #38 first.
+- R27 (PR #41, stacked on #40): `session_list` MCP tool. Open: merge #38, #40, #41 in order.
+- Idea held back for the redesign: a "어제 50분 / 어제보다 10분 더" note on the timer card.
+
 ## 2026-12-22 (redesign, owner asked)
 
 - R28 (PR #PRNUM, stacked on #34, includes #39): every screen redesigned as a ten-minute planner, light and dark; `spans` in `/api/study/history`; timer buttons on the Dashboard. Open: check on the real iPad; an icon already on the Home Screen keeps the old picture until it is added again.
