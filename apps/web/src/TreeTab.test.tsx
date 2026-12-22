@@ -111,6 +111,14 @@ describe('TreeTab', () => {
     expect(screen.getByLabelText('이달의 나무')).toHaveTextContent('하루 목표를 정하면 감이 열려요');
   });
 
+  it('takes a cleared goal from the timer over the one loaded with the records', async () => {
+    serve({ '2025-12-01': { ...month('2025-12-01', { 1: 120 }), goalMs: 120 * MIN } });
+    const { rerender } = render(<TreeTab study={study('2025-12-02', 0)} />);
+    expect(await screen.findByLabelText('이달의 나무')).toHaveTextContent('감 1개');
+    rerender(<TreeTab study={study('2025-12-02', 0, null)} />);
+    expect(screen.getByLabelText('이달의 나무')).toHaveTextContent('하루 목표를 정하면 감이 열려요');
+  });
+
   it('says so when the records cannot load', async () => {
     serve({});
     render(<TreeTab study={study('2026-01-01', 0)} />);

@@ -39,7 +39,8 @@ export function TreeTab({ study = null }: { study?: LiveStudy | null }) {
 
   const history = load?.month === month ? load.history : undefined;
   const error = load?.month === month ? load.error : undefined;
-  const goalMs = study?.goalMs ?? history?.goalMs ?? null;
+  // null from the timer means the goal was cleared; only a missing one falls back to the loaded records.
+  const goalMs = (study?.goalMs === undefined ? history?.goalMs : study.goalMs) ?? null;
   const goal = goalMs ? goalMs / MIN : null;
   const days = history ? treeDays(history, today, study?.todayMs) : null;
   const minutes = days ? totalMinutes(days) : 0;
