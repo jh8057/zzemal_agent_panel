@@ -6,6 +6,8 @@ const MIN = 60_000;
 
 /** Minutes studied on each of the 6 days before today, oldest first (one evening run per day). */
 const PAST_WEEK = [95, 140, 0, 180, 75, 120];
+/** The activity tag of each of those runs. */
+const PAST_TAGS = ['개발', '이력서 작성', null, '개발', '책읽기', '글쓰기'];
 
 /** A short made-up Claude Code session: what the person asked, the steps, and the reply. */
 const SESSION: (NewEvent & { at: number })[] = [
@@ -33,7 +35,7 @@ export function seedDemo(events: EventStore, study: StudyStore, now = new Date()
   PAST_WEEK.forEach((minutes, i) => {
     if (!minutes) return;
     const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + i, 20, 0);
-    study.record(start, new Date(start.getTime() + minutes * MIN));
+    study.record(start, new Date(start.getTime() + minutes * MIN), PAST_TAGS[i]);
   });
 
   // A 2-hour daily goal, so the timer card and the 기록 calendar show it.
@@ -42,7 +44,8 @@ export function seedDemo(events: EventStore, study: StudyStore, now = new Date()
   // Today: a 50-minute run that ended an hour ago, if that is still today.
   const runEnd = new Date(now.getTime() - 60 * MIN);
   const runStart = new Date(runEnd.getTime() - 50 * MIN);
-  if (runStart >= today) study.record(runStart, runEnd);
+  if (runStart >= today) study.record(runStart, runEnd, '이력서 작성');
+  study.setTag('개발');
 
   for (const [ago, hour, minutes, title, summary] of DECLARED) {
     const started = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ago, hour, 0);

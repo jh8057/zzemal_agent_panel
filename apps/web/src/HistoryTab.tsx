@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { fetchHistory, type HistoryDay, type StudyHistory } from './api';
+import { fetchHistory, type HistoryDay, type StudyHistory, type TagTotal } from './api';
 import { duration, goalLabel } from './useStudy';
 import { dayKey } from './useNow';
 import { DayGrid } from './DayGrid';
 import { TenMinuteBlocks } from './TenMinutes';
+import { shownTags, sumTags, TagBars, tagText } from './StudyTags';
 import { WorkLogPanel, workLogRanges } from './WorkLogPanel';
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -57,6 +58,10 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
   const goal = history?.goalMs ?? null;
   const met = (d: HistoryDay) => goal !== null && d.ms >= goal;
   const day = days.find((d) => d.date === selected);
+  const monthTags = sumTags(days.flatMap((d) => d.tags ?? []));
+  // 이번 주 belongs to today, so it shows only on the current month (it may start in the month before).
+  const weekTags = month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth() ? (history?.week?.tags ?? []) : null;
+  const tagged = shownTags(monthTags).length > 0 || shownTags(weekTags ?? []).length > 0;
   const blanks = month.getDay();
   const todayKey = dayKey(today);
 
@@ -143,22 +148,36 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
           ) : (
             <DayDetail day={day} />
           )}
+          {tagged && (
+            <div className="tag-totals">
+              {weekTags && <TagBars title="이번 주" tags={weekTags} />}
+              <TagBars title={`${month.getMonth() + 1}월`} tags={monthTags} />
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 }
 
+/** The tags of one run, by name only: "개발, 글쓰기". */
+const runTags = (tags: TagTotal[] | undefined) =>
+  shownTags(tags)
+    .flatMap((t) => t.tag ?? [])
+    .join(', ');
+
 function DayDetail({ day }: { day: HistoryDay | undefined }) {
   if (!day) return <section className="day-detail" aria-label="하루 기록" />;
   const [y, m, d] = day.date.split('-').map(Number);
   const label = new Date(y, m - 1, d).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
+  const byTag = tagText(day.tags);
   return (
     <section className="day-detail" aria-label="하루 기록">
       <h3>{label}</h3>
       <p className="day-total">
         순공 <strong>{duration(day.ms)}</strong> · AI 세션 <strong>{duration(day.ai.ms)}</strong>
         {day.ai.sessions > 0 && ` (${day.ai.sessions}회)`}
+        {byTag && <small className="study-by-tag">{byTag}</small>}
       </p>
       {day.runs.length === 0 && day.ai.declared.length === 0 && <p className="day-empty">이날은 기록이 없어요.</p>}
       {(day.ms > 0 || day.ai.ms > 0) && <DayGrid day={day} title="하루 시간표" />}
@@ -169,6 +188,7 @@ function DayDetail({ day }: { day: HistoryDay | undefined }) {
               <span className="run-time">
                 {hm(r.start)}–{hm(r.end)}
               </span>
+              {runTags(r.tags) && <span className="run-tag">{runTags(r.tags)}</span>}
               <TenMinuteBlocks ms={r.ms} label={`${hm(r.start)} 회차`} />
               <span className="run-len">{duration(r.ms)}</span>
             </li>

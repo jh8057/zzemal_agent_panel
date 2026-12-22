@@ -112,3 +112,7 @@
 ## 2026-12-23 (extra run, 07:40 KST, owner asked)
 
 - R35 and R36 (PR #51): waiting-approval count on the Activity tab; yesterday in `study_report`. Open: nothing.
+
+## 2026-12-23 (owner asked, interactive, activity tags)
+
+- R37 (PR #PRNUM): activity tags for 순공. A tag is stored by name on each study segment, so removing one never changes the past; older databases get the new column on start. Open: time recorded before this has no tag, and past runs cannot be retagged yet.

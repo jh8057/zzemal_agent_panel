@@ -7,6 +7,9 @@ export type StudyState = 'idle' | 'running' | 'paused';
 
 export type DayTotal = { date: string; ms: number };
 
+/** 순공 spent on one activity tag; `tag` is null for time without one. */
+export type TagTotal = { tag: string | null; ms: number };
+
 export type StudySummary = {
   state: StudyState;
   /** Server time this summary was made, so the iPad can keep a running clock between refreshes. */
@@ -24,7 +27,23 @@ export type StudySummary = {
   goalMs: number | null;
   /** Continuous study before the break nudge (default 50 minutes), or null when the nudge is off. */
   breakMs: number | null;
+  /** Activity tag picked now (what the next start, or the running segment, counts toward), or null. */
+  tag: string | null;
+  /** Tags to pick from, in the order they were added. */
+  tags: string[];
+  /** Today's 순공 by tag, longest first, time without a tag last. */
+  todayTags: TagTotal[];
+  /** The same over the last 7 days. */
+  weekTags: TagTotal[];
 };
+
+/** Tags a new database starts with (the owner's own activities). */
+export const STARTER_TAGS = ['이력서 작성', '개발', '글쓰기', '책읽기'];
+export const MAX_TAGS = 12;
+export const MAX_TAG_LENGTH = 20;
+
+/** Changing the tag this soon after a start fixes the running segment instead of splitting it. */
+export const RETAG_MS = 60_000;
 
 /** Break nudge default and allowed range, in minutes (0 turns it off). */
 export const BREAK_DEFAULT_MINUTES = 50;
@@ -35,7 +54,7 @@ export const BREAK_MAX_MINUTES = 180;
 export const GOAL_MIN_MINUTES = 10;
 export const GOAL_MAX_MINUTES = 16 * 60;
 
-type Segment = { start: number; end: number | null };
+type Segment = { start: number; end: number | null; tag: string | null };
 
 const DAY = 24 * 3600_000;
 
@@ -46,7 +65,17 @@ export const dateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 
 
 export const overlap = (aStart: number, aEnd: number, bStart: number, bEnd: number) => Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
 
-/** 순공 timer: runs made of segments (a pause closes a segment, resuming opens a new one). Kept in SQLite. */
+/** Sums stretches by tag: longest first, time without a tag last, empty stretches left out. */
+export function tagTotals(parts: { tag: string | null; ms: number }[]): TagTotal[] {
+  const sums = new Map<string | null, number>();
+  for (const p of parts) if (p.ms > 0) sums.set(p.tag, (sums.get(p.tag) ?? 0) + p.ms);
+  return [...sums].map(([tag, ms]) => ({ tag, ms })).sort((a, b) => Number(a.tag === null) - Number(b.tag === null) || b.ms - a.ms);
+}
+
+/**
+ * 순공 timer: runs made of segments (a pause closes a segment, resuming opens a new one, and so does switching the
+ * activity tag while running). A segment keeps its tag's name, so removing a tag never changes the past. Kept in SQLite.
+ */
 export class StudyStore {
   private db: DatabaseSync;
 
@@ -75,8 +104,20 @@ export class StudyStore {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       run INTEGER NOT NULL REFERENCES study_runs(id),
       start TEXT NOT NULL,
-      "end" TEXT
+      "end" TEXT,
+      tag TEXT
+    );
+    CREATE TABLE IF NOT EXISTS study_tags (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE
     );`);
+    // Databases made before activity tags.
+    const columns = this.db.prepare('PRAGMA table_info(study_segments)').all() as { name: string }[];
+    if (!columns.some((c) => c.name === 'tag')) this.db.exec('ALTER TABLE study_segments ADD COLUMN tag TEXT');
+    // Starter tags once, so removing them all sticks.
+    if (this.db.prepare("INSERT OR IGNORE INTO study_settings (key, value) VALUES ('tags_seeded', '1')").run().changes) {
+      for (const name of STARTER_TAGS) this.db.prepare('INSERT OR IGNORE INTO study_tags (name) VALUES (?)').run(name);
+    }
   }
 
   state(): StudyState {
@@ -90,7 +131,7 @@ export class StudyStore {
     const at = this.now().toISOString();
     let run = this.openRun();
     if (!run) run = Number(this.db.prepare('INSERT INTO study_runs (started) VALUES (?)').run(at).lastInsertRowid);
-    if (!this.openSegment()) this.db.prepare('INSERT INTO study_segments (run, start) VALUES (?, ?)').run(run, at);
+    if (!this.openSegment()) this.db.prepare('INSERT INTO study_segments (run, start, tag) VALUES (?, ?, ?)').run(run, at, this.tag());
     return this.state();
   }
 
@@ -141,12 +182,66 @@ export class StudyStore {
     return true;
   }
 
+  /** Tags to pick from, in the order they were added. */
+  tags(): string[] {
+    return (this.db.prepare('SELECT name FROM study_tags ORDER BY id').all() as { name: string }[]).map((r) => r.name);
+  }
+
+  /** The tag picked now, or null. It stays picked after a stop, so the next start uses it again. */
+  tag(): string | null {
+    const row = this.db.prepare("SELECT value FROM study_settings WHERE key = 'tag'").get() as { value: string } | undefined;
+    return row?.value ?? null;
+  }
+
+  /**
+   * Picks a tag, or none with null. While the timer runs, time from now on counts toward it (a change within RETAG_MS of
+   * the segment's start fixes that segment instead). False when there is no such tag.
+   */
+  setTag(name: string | null): boolean {
+    if (name !== null && !this.tags().includes(name)) return false;
+    if (name === this.tag()) return true;
+    if (name === null) this.db.prepare("DELETE FROM study_settings WHERE key = 'tag'").run();
+    else this.db.prepare("INSERT INTO study_settings (key, value) VALUES ('tag', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(name);
+
+    const open = this.db.prepare('SELECT id, run, start FROM study_segments WHERE "end" IS NULL ORDER BY id DESC LIMIT 1').get() as
+      | { id: number; run: number; start: string }
+      | undefined;
+    if (!open) return true;
+    const at = this.now();
+    if (at.getTime() - Date.parse(open.start) < RETAG_MS) {
+      this.db.prepare('UPDATE study_segments SET tag = ? WHERE id = ?').run(name, open.id);
+    } else {
+      this.db.prepare('UPDATE study_segments SET "end" = ? WHERE id = ?').run(at.toISOString(), open.id);
+      this.db.prepare('INSERT INTO study_segments (run, start, tag) VALUES (?, ?, ?)').run(open.run, at.toISOString(), name);
+    }
+    return true;
+  }
+
+  /** Adds a tag (trimmed, at most MAX_TAG_LENGTH characters). Says why when it cannot. */
+  addTag(raw: string): 'ok' | 'bad_tag' | 'exists' | 'too_many' {
+    const name = raw.replace(/\s+/g, ' ').trim();
+    if (!name || [...name].length > MAX_TAG_LENGTH) return 'bad_tag';
+    const tags = this.tags();
+    if (tags.includes(name)) return 'exists';
+    if (tags.length >= MAX_TAGS) return 'too_many';
+    this.db.prepare('INSERT INTO study_tags (name) VALUES (?)').run(name);
+    return 'ok';
+  }
+
+  /** Takes a tag off the list; time already recorded keeps it. False when there is no such tag. */
+  removeTag(name: string): boolean {
+    if (!this.tags().includes(name)) return false;
+    if (this.tag() === name) this.setTag(null);
+    this.db.prepare('DELETE FROM study_tags WHERE name = ?').run(name);
+    return true;
+  }
+
   /** Adds a finished run (one segment), e.g. for the demo's past week. */
-  record(start: Date, end: Date) {
+  record(start: Date, end: Date, tag: string | null = null) {
     const run = Number(
       this.db.prepare('INSERT INTO study_runs (started, stopped) VALUES (?, ?)').run(start.toISOString(), end.toISOString()).lastInsertRowid,
     );
-    this.db.prepare('INSERT INTO study_segments (run, start, "end") VALUES (?, ?, ?)').run(run, start.toISOString(), end.toISOString());
+    this.db.prepare('INSERT INTO study_segments (run, start, "end", tag) VALUES (?, ?, ?, ?)').run(run, start.toISOString(), end.toISOString(), tag);
   }
 
   /**
@@ -203,11 +298,13 @@ export class StudyStore {
     const today = startOfDay(now);
     const weekStart = addDays(today, -6);
     const segments = (
-      this.db.prepare('SELECT start, "end" FROM study_segments WHERE "end" IS NULL OR "end" >= ?').all(weekStart.toISOString()) as {
+      this.db.prepare('SELECT start, "end", tag FROM study_segments WHERE "end" IS NULL OR "end" >= ?').all(weekStart.toISOString()) as {
         start: string;
         end: string | null;
+        tag: string | null;
       }[]
-    ).map((r): Segment => ({ start: Date.parse(r.start), end: r.end === null ? null : Date.parse(r.end) }));
+    ).map((r): Segment => ({ start: Date.parse(r.start), end: r.end === null ? null : Date.parse(r.end), tag: r.tag }));
+    const tagsSince = (from: Date) => tagTotals(segments.map((s) => ({ tag: s.tag, ms: overlap(s.start, s.end ?? t, from.getTime(), t) })));
 
     const week: DayTotal[] = [];
     for (let i = 0; i < 7; i++) {
@@ -225,27 +322,54 @@ export class StudyStore {
         )
       : 0;
 
-    const open = this.db.prepare('SELECT start FROM study_segments WHERE "end" IS NULL ORDER BY id DESC LIMIT 1').get() as { start: string } | undefined;
-    const segmentMs = open ? Math.max(0, t - Date.parse(open.start)) : 0;
+    const since = this.studyingSince();
+    const segmentMs = since === null ? 0 : Math.max(0, t - since);
 
-    return { state: this.state(), at: now.toISOString(), runMs, segmentMs, todayMs: week[6].ms, week, ai: aiTime(events, today, now, AI_GAP_MS, this.sessionsSince(addDays(today, -1).toISOString())), goalMs: this.goal(), breakMs: this.breakAfter() };
+    return {
+      state: this.state(),
+      at: now.toISOString(),
+      runMs,
+      segmentMs,
+      todayMs: week[6].ms,
+      week,
+      ai: aiTime(events, today, now, AI_GAP_MS, this.sessionsSince(addDays(today, -1).toISOString())),
+      goalMs: this.goal(),
+      breakMs: this.breakAfter(),
+      tag: this.tag(),
+      tags: this.tags(),
+      todayTags: tagsSince(today),
+      weekTags: tagsSince(weekStart),
+    };
   }
 
   /** Every segment that touches [from, to) (open ones end at `now`), oldest first. With no range, every segment. */
-  segments(from?: Date, to?: Date): { run: number; start: number; end: number }[] {
+  segments(from?: Date, to?: Date): { run: number; start: number; end: number; tag: string | null }[] {
     const t = this.now().getTime();
     const rows = (
       from && to
         ? this.db
-            .prepare('SELECT run, start, "end" FROM study_segments WHERE start < ? AND ("end" IS NULL OR "end" > ?) ORDER BY start')
+            .prepare('SELECT run, start, "end", tag FROM study_segments WHERE start < ? AND ("end" IS NULL OR "end" > ?) ORDER BY start')
             .all(to.toISOString(), from.toISOString())
-        : this.db.prepare('SELECT run, start, "end" FROM study_segments ORDER BY start').all()
-    ) as { run: number; start: string; end: string | null }[];
-    return rows.map((r) => ({ run: r.run, start: Date.parse(r.start), end: r.end === null ? t : Date.parse(r.end) }));
+        : this.db.prepare('SELECT run, start, "end", tag FROM study_segments ORDER BY start').all()
+    ) as { run: number; start: string; end: string | null; tag: string | null }[];
+    return rows.map((r) => ({ run: r.run, tag: r.tag, start: Date.parse(r.start), end: r.end === null ? t : Date.parse(r.end) }));
   }
 
   close() {
     this.db.close();
+  }
+
+  /** When the timer last started or resumed (ms), or null unless running. Switching tags is not a pause, so it looks past those. */
+  private studyingSince(): number | null {
+    const run = this.openRun();
+    if (run === undefined || !this.openSegment()) return null;
+    const rows = this.db.prepare('SELECT start, "end" FROM study_segments WHERE run = ? ORDER BY id DESC').all(run) as { start: string; end: string | null }[];
+    let start = rows[0].start;
+    for (const r of rows.slice(1)) {
+      if (r.end !== start) break;
+      start = r.start;
+    }
+    return Date.parse(start);
   }
 
   private openRun(): number | undefined {

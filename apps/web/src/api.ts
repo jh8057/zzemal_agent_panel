@@ -59,6 +59,9 @@ export async function decideApproval(id: number, decision: 'allow' | 'reject'): 
   if (!res.ok) throw new Error(res.status === 404 ? '이미 처리된 요청이에요' : `처리하지 못했어요 (${res.status})`);
 }
 
+/** 순공 on one activity tag; `tag` null is time without one. */
+export type TagTotal = { tag: string | null; ms: number };
+
 export type StudyState = 'idle' | 'running' | 'paused';
 export type StudySummary = {
   state: StudyState;
@@ -74,6 +77,10 @@ export type StudySummary = {
   goalMs?: number | null;
   /** Break nudge after this much study without a pause, null when off; missing from older servers (then 50 minutes). */
   breakMs?: number | null;
+  /** Activity tag picked now, the tags to pick from, and today's 순공 by tag; missing from older servers. */
+  tag?: string | null;
+  tags?: string[];
+  todayTags?: TagTotal[];
 };
 export type StudyAction = 'start' | 'pause' | 'stop';
 
@@ -107,6 +114,17 @@ export async function setStudyBreak(minutes: number): Promise<StudySummary> {
   );
 }
 
+const tagCall = async (path: string, method: string, payload: unknown): Promise<StudySummary> => {
+  const res = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+  if (!res.ok) throw await responseError(res, '태그를 바꾸지 못했어요');
+  return parseStudy(res);
+};
+/** Picks the activity tag the timer counts toward, or none with null. */
+export const pickStudyTag = (tag: string | null) => tagCall('/api/study/tag', 'PUT', { tag });
+export const addStudyTag = (name: string) => tagCall('/api/study/tags', 'POST', { name });
+/** Takes a tag off the list; recorded time keeps it. */
+export const removeStudyTag = (name: string) => tagCall('/api/study/tags', 'DELETE', { name });
+
 /** Sends the pairing code once; the server answers with a session cookie. */
 export async function pair(code: string): Promise<void> {
   const res = await fetch('/api/pair', {
@@ -127,7 +145,9 @@ export type HistoryDay = {
   /** When the day began on the server; missing from older servers, like `spans`. */
   start?: string;
   ms: number;
-  runs: { start: string; end: string; ms: number }[];
+  /** By activity tag; missing from older servers, as on `runs`. */
+  tags?: TagTotal[];
+  runs: { start: string; end: string; ms: number; tags?: TagTotal[] }[];
   ai: { ms: number; sessions: number; declared: HistorySession[] };
   /** For the 10-minute day grid; missing from older servers. */
   spans?: { study: Span[]; ai: Span[] };
@@ -137,6 +157,8 @@ export type StudyHistory = {
   to: string;
   days: HistoryDay[];
   streak: { current: number; longest: number };
+  /** This week (Monday to today) by activity tag; missing from older servers. */
+  week?: { from: string; to: string; tags: TagTotal[] };
   /** The daily goal as set now; missing from older servers. */
   goalMs?: number | null;
 };

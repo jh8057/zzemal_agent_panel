@@ -113,6 +113,43 @@ describe('study tools on the panel MCP server', () => {
     expect(shown[1]).toBe('claude: 쉬는 시간 알림 끔');
   });
 
+  it('lets an agent pick a tag from the list, and reports time by tag', async () => {
+    const c = clock(at(9));
+    const events = new EventStore(':memory:', c.now);
+    const study = new StudyStore(':memory:', c.now);
+    study.record(at(20, 0, 16), at(21, 0, 16), '글쓰기');
+    const cards = new CardBus(c.now);
+    const shown: string[] = [];
+    cards.subscribe((card) => shown.push(card.title));
+    const agent = await agentFor(createApp({ now: c.now, events, study, cards, sweepMs: 0 }));
+    clients.push(agent);
+
+    const picked = await agent.callTool({ name: 'study_tag', arguments: { tag: '개발', agent: 'claude' } });
+    expect(picked.structuredContent).toMatchObject({ tag: '개발', tags: ['이력서 작성', '개발', '글쓰기', '책읽기'] });
+    expect(shown).toEqual(['claude: 활동 개발']);
+    expect(events.list()[0]).toMatchObject({ tool: 'study_tag', agent: 'claude' });
+
+    const unknown = await agent.callTool({ name: 'study_tag', arguments: { tag: '수학' } });
+    expect(unknown.isError).toBe(true);
+    expect((unknown.content as { text: string }[])[0].text).toContain('개발');
+    expect(study.tag()).toBe('개발');
+
+    study.start();
+    c.set(at(10, 30));
+    const report = await agent.callTool({ name: 'study_report', arguments: {} });
+    expect(report.structuredContent).toMatchObject({
+      todayTags: [{ tag: '개발', minutes: 90 }],
+      weekTags: [{ tag: '개발', minutes: 90 }, { tag: '글쓰기', minutes: 60 }],
+    });
+    const text = (report.content as { text: string }[])[0].text;
+    expect(text).toContain('오늘 활동 개발 1시간 30분');
+    expect(text).toContain('최근 7일 활동 개발 1시간 30분 · 글쓰기 1시간 0분');
+
+    const history = await agent.callTool({ name: 'study_history', arguments: {} });
+    expect(history.structuredContent).toMatchObject({ tags: [{ tag: '개발', minutes: 90 }, { tag: '글쓰기', minutes: 60 }] });
+    expect((history.content as { text: string }[])[0].text).toContain('활동 개발 1시간 30분 · 글쓰기 1시간 0분');
+  });
+
   it('reports the day and can show the report on the iPad', async () => {
     const c = clock(at(21));
     const study = new StudyStore(':memory:', c.now);
@@ -165,7 +202,7 @@ describe('study_history tool', () => {
       goalMinutes: 90,
       streak: { current: 3, longest: 3 },
     });
-    expect((res.structuredContent as { days: unknown[] }).days[2]).toEqual({ date: '2026-12-16', studyMinutes: 90, runs: 2, aiMinutes: 45, goalMet: true });
+    expect((res.structuredContent as { days: unknown[] }).days[2]).toEqual({ date: '2026-12-16', studyMinutes: 90, runs: 2, aiMinutes: 45, goalMet: true, tags: [{ tag: null, minutes: 90 }] });
     expect((res.content as { text: string }[])[0].text.split('\n')).toEqual([
       '2026-12-14 ~ 2026-12-17 순공 3시간 30분 · 공부한 날 3일 · 하루 평균 1시간 10분',
       '목표 1시간 30분 달성 2일',
@@ -196,6 +233,10 @@ describe('studyReport', () => {
       ai: { todayMs: 0, sessions: 0, open: 0 },
       goalMs: null,
       breakMs: 50 * 60_000,
+      tag: null,
+      tags: [],
+      todayTags: [],
+      weekTags: [],
     };
     const r = studyReport(s);
     expect(r.bestDay).toBeNull();
@@ -215,6 +256,10 @@ describe('studyReport with a daily goal', () => {
     ai: { todayMs: 0, sessions: 0, open: 0 },
     goalMs: 120 * 60_000,
     breakMs: 50 * 60_000,
+    tag: null,
+    tags: [],
+    todayTags: [],
+    weekTags: [],
   };
 
   it('shows progress toward the goal, then 달성, with the goal days of the last 7', () => {

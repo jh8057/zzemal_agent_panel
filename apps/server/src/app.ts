@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { streamSSE } from 'hono/streaming';
 import { EventStore } from './events.js';
-import { aiWindowStart, StudyStore } from './study.js';
+import { aiWindowStart, MAX_TAG_LENGTH, MAX_TAGS, StudyStore } from './study.js';
 import { studyHistory } from './studyHistory.js';
 import { parseRange, workLog } from './workLog.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
@@ -133,6 +133,30 @@ export function createApp(options: AppOptions = {}) {
   app.put('/api/study/break', async (c) => {
     const body = (await c.req.json().catch(() => null)) as { minutes?: unknown } | null;
     if (typeof body?.minutes !== 'number' || !study.setBreakAfter(body.minutes)) return c.json({ error: 'bad_break' }, 400);
+    return c.json(studySummary());
+  });
+  // Activity tag for the timer: { tag: "개발" } picks one (from now on, when running), { tag: null } picks none.
+  app.put('/api/study/tag', async (c) => {
+    const tag = ((await c.req.json().catch(() => null)) as { tag?: unknown } | null)?.tag;
+    if (tag !== null && typeof tag !== 'string') return c.json({ error: 'bad_tag' }, 400);
+    if (!study.setTag(tag)) return c.json({ error: 'unknown_tag', message: '목록에 없는 태그예요' }, 404);
+    return c.json(studySummary());
+  });
+  // The tag list: POST { name } adds one, DELETE { name } takes one off (recorded time keeps its tag).
+  app.post('/api/study/tags', async (c) => {
+    const name = ((await c.req.json().catch(() => null)) as { name?: unknown } | null)?.name;
+    const result = typeof name === 'string' ? study.addTag(name) : 'bad_tag';
+    if (result === 'ok') return c.json(studySummary());
+    const message = {
+      bad_tag: `태그는 1~${MAX_TAG_LENGTH}자로 적어 주세요`,
+      exists: '이미 있는 태그예요',
+      too_many: `태그는 ${MAX_TAGS}개까지예요`,
+    }[result];
+    return c.json({ error: result, message }, 400);
+  });
+  app.delete('/api/study/tags', async (c) => {
+    const name = ((await c.req.json().catch(() => null)) as { name?: unknown } | null)?.name;
+    if (typeof name !== 'string' || !study.removeTag(name)) return c.json({ error: 'unknown_tag', message: '목록에 없는 태그예요' }, 404);
     return c.json(studySummary());
   });
   app.post('/api/study/:action', (c) => {

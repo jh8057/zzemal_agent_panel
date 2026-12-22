@@ -2,8 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { CardBus } from './cards.js';
 import type { EventStore } from './events.js';
-import { duration, goalLabel, weekday } from './format.js';
-import { AI_SESSION_MAX_MS, BREAK_MAX_MINUTES, BREAK_MIN_MINUTES, GOAL_MAX_MINUTES, GOAL_MIN_MINUTES, startOfDay, type StudyStore, type StudySummary } from './study.js';
+import { duration, goalLabel, tagLine, weekday } from './format.js';
+import { AI_SESSION_MAX_MS, BREAK_MAX_MINUTES, BREAK_MIN_MINUTES, GOAL_MAX_MINUTES, GOAL_MIN_MINUTES, startOfDay, tagTotals, type StudyStore, type StudySummary, type TagTotal } from './study.js';
 import { studyHistory, type StudyHistory } from './studyHistory.js';
 import { lastDays, parseRange, workLog } from './workLog.js';
 
@@ -19,6 +19,10 @@ export type StudyToolDeps = {
 
 const MIN = 60_000;
 
+/** 순공 minutes on one activity tag (`tag` null: no tag). */
+export type TagMinutes = { tag: string | null; minutes: number };
+const tagMinutes = (tags: TagTotal[]): TagMinutes[] => tags.filter((t) => t.ms >= MIN).map((t) => ({ tag: t.tag, minutes: Math.floor(t.ms / MIN) }));
+const tagShape = z.array(z.object({ tag: z.string().nullable(), minutes: z.number() }));
 
 const STATE = { idle: '쉬는 중', running: '순공 중', paused: '일시정지' } as const;
 
@@ -38,6 +42,9 @@ export type StudyReport = {
   goalMinutes: number | null;
   /** Days of the last 7 (today included) that reached the goal as set now; null without a goal. */
   goalDays: number | null;
+  /** 순공 by activity tag, today and over the last 7 days. */
+  todayTags: TagMinutes[];
+  weekTags: TagMinutes[];
   lines: string[];
 };
 
@@ -65,6 +72,10 @@ export function studyReport(s: StudySummary): StudyReport {
     const today = s.todayMs >= goalMs ? '달성' : `${pct}% (남은 ${duration(goalMs - s.todayMs)})`;
     lines.splice(2, 0, `오늘 목표 ${goalLabel(goalMs)} · ${today} · 최근 7일 중 ${goalDays}일 달성`);
   }
+  const todayLine = tagLine(s.todayTags);
+  const weekLine = tagLine(s.weekTags);
+  if (todayLine) lines.push(`오늘 활동 ${todayLine}`);
+  if (weekLine) lines.push(`최근 7일 활동 ${weekLine}`);
   return {
     state: s.state,
     runMinutes: minutes(s.runMs),
@@ -77,6 +88,8 @@ export function studyReport(s: StudySummary): StudyReport {
     ai: { minutes: minutes(s.ai.todayMs), sessions: s.ai.sessions },
     goalMinutes: s.goalMs === null ? null : minutes(s.goalMs),
     goalDays,
+    todayTags: tagMinutes(s.todayTags),
+    weekTags: tagMinutes(s.weekTags),
     lines,
   };
 }
@@ -90,7 +103,9 @@ export type HistoryReport = {
   goalDays: number | null;
   goalMinutes: number | null;
   streak: { current: number; longest: number };
-  days: { date: string; studyMinutes: number; runs: number; aiMinutes: number; goalMet: boolean }[];
+  days: { date: string; studyMinutes: number; runs: number; aiMinutes: number; goalMet: boolean; tags: TagMinutes[] }[];
+  /** The whole range's 순공 by activity tag. */
+  tags: TagMinutes[];
   lines: string[];
 };
 
@@ -107,10 +122,15 @@ export function historyReport(h: StudyHistory): HistoryReport {
     ...(goalMs === null ? [] : [`목표 ${goalLabel(goalMs)} 달성 ${goalDays}일`]),
     `연속 ${h.streak.current}일 · 최장 ${h.streak.longest}일`,
   ];
+  const tags = tagTotals(h.days.flatMap((d) => d.tags));
+  const tagsLine = tagLine(tags);
+  if (tagsLine) lines.push(`활동 ${tagsLine}`);
   for (const d of h.days) {
     if (d.ms === 0 && d.ai.ms === 0) continue;
     const ai = d.ai.ms > 0 ? ` · AI ${duration(d.ai.ms)}` : '';
     lines.push(`${d.date.slice(5)} (${weekday(d.date)}) 순공 ${duration(d.ms)}${d.runs.length ? ` (${d.runs.length}회)` : ''}${ai}${met(d.ms) ? ' ✓' : ''}`);
+    const dayTags = tagLine(d.tags);
+    if (dayTags) lines.push(`  ${dayTags}`);
   }
   return {
     from: h.from,
@@ -120,7 +140,8 @@ export function historyReport(h: StudyHistory): HistoryReport {
     goalDays,
     goalMinutes: goalMs === null ? null : minutes(goalMs),
     streak: h.streak,
-    days: h.days.map((d) => ({ date: d.date, studyMinutes: minutes(d.ms), runs: d.runs.length, aiMinutes: minutes(d.ai.ms), goalMet: met(d.ms) })),
+    days: h.days.map((d) => ({ date: d.date, studyMinutes: minutes(d.ms), runs: d.runs.length, aiMinutes: minutes(d.ai.ms), goalMet: met(d.ms), tags: tagMinutes(d.tags) })),
+    tags: tagMinutes(tags),
     lines,
   };
 }
@@ -139,6 +160,9 @@ const statusShape = {
   goalMinutes: z.number().nullable(),
   /** Break nudge interval, null when off. */
   breakMinutes: z.number().nullable(),
+  /** Activity tag picked now, and the ones to pick from. */
+  tag: z.string().nullable(),
+  tags: z.array(z.string()),
 };
 const status = (s: StudySummary) => ({
   state: s.state,
@@ -148,9 +172,11 @@ const status = (s: StudySummary) => ({
   aiSessions: s.ai.sessions,
   goalMinutes: s.goalMs === null ? null : Math.floor(s.goalMs / MIN),
   breakMinutes: s.breakMs === null ? null : Math.floor(s.breakMs / MIN),
+  tag: s.tag,
+  tags: s.tags,
 });
 const statusText = (s: StudySummary) =>
-  `${STATE[s.state]} · 이번 회차 ${duration(s.runMs)} · 오늘 순공 ${duration(s.todayMs)} · 오늘 AI 세션 ${duration(s.ai.todayMs)} (${s.ai.sessions}회)${s.goalMs ? ` · 오늘 목표 ${goalLabel(s.goalMs)}` : ''}`;
+  `${STATE[s.state]}${s.tag ? ` · 활동 ${s.tag}` : ''} · 이번 회차 ${duration(s.runMs)} · 오늘 순공 ${duration(s.todayMs)} · 오늘 AI 세션 ${duration(s.ai.todayMs)} (${s.ai.sessions}회)${s.goalMs ? ` · 오늘 목표 ${goalLabel(s.goalMs)}` : ''}`;
 
 /**
  * 순공 timer tools on the panel MCP server, so an agent (Claude Code) can read and drive the timer.
@@ -217,6 +243,28 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
       study.stop();
     },
     (agent, s) => ({ title: `${agent}: 순공 정지`, lines: [`오늘 순공 ${duration(s.todayMs)}`] }),
+  );
+
+  server.registerTool(
+    'study_tag',
+    {
+      title: 'Pick the 순공 activity tag',
+      description:
+        'Picks what the 순공 timer counts toward (for example 개발 or 글쓰기), or no tag with tag: null. While the timer runs, time from now on counts toward it; ' +
+        'otherwise the next study_start uses it. Only tags on the owner\'s list (`tags` in study_status) work. Shows a card on the iPad.',
+      inputSchema: { tag: z.string().max(60).nullable().describe('A tag from the list, or null for none'), agent: agentName },
+      outputSchema: statusShape,
+    },
+    async ({ tag, agent }) => {
+      if (!study.setTag(tag)) {
+        return { content: [{ type: 'text', text: `No tag "${tag}". Tags: ${study.tags().join(', ') || '(none)'}.` }], isError: true };
+      }
+      const s = summary();
+      const title = tag === null ? `${agent}: 활동 태그 없음` : `${agent}: 활동 ${tag}`;
+      cards.show({ agent, level: 'info', title, lines: [`오늘 순공 ${duration(s.todayMs)}`] });
+      events.add({ agent, tool: 'study_tag', input: title, status: 'ok', result: statusText(s) });
+      return { content: [{ type: 'text', text: statusText(s) }], structuredContent: status(s) };
+    },
   );
 
   server.registerTool(
@@ -378,6 +426,8 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
         ai: z.object({ minutes: z.number(), sessions: z.number() }),
         goalMinutes: z.number().nullable(),
         goalDays: z.number().nullable(),
+        todayTags: tagShape,
+        weekTags: tagShape,
         lines: z.array(z.string()),
       },
       annotations: { readOnlyHint: true },
@@ -409,7 +459,8 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
         goalDays: z.number().nullable(),
         goalMinutes: z.number().nullable(),
         streak: z.object({ current: z.number(), longest: z.number() }),
-        days: z.array(z.object({ date: z.string(), studyMinutes: z.number(), runs: z.number(), aiMinutes: z.number(), goalMet: z.boolean() })),
+        days: z.array(z.object({ date: z.string(), studyMinutes: z.number(), runs: z.number(), aiMinutes: z.number(), goalMet: z.boolean(), tags: tagShape })),
+        tags: tagShape,
         lines: z.array(z.string()),
       },
       annotations: { readOnlyHint: true },
