@@ -9,6 +9,8 @@ const ICONS: Record<string, string> = {
   branch: 'M6 8v8M6 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 10c0 4-6 3-11 6',
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
   power: 'M12 3v9M6.5 6.5a8 8 0 1 0 11 0',
+  calendar: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4',
+  gem: 'M12 2l7 6-3 13H8L5 8zM5 8h14M12 2l-3 6 3 13 3-13z',
 };
 
 /** A named line icon, or the text itself (an emoji) when the name is not known. */

@@ -4,19 +4,18 @@
       "builtin": "mac-actions",
       "allow": ["open_url", "open_app", "run_shortcut"],
       "targets": {
-        "urls": { "youtube-music": "https://music.youtube.com", "github": "https://github.com", "claude": "https://claude.ai" },
-        "apps": { "vscode": "Visual Studio Code", "notes": "Notes", "terminal": "Terminal" },
-        "shortcuts": { "focus": "집중 모드 켜기" }
+        "urls": { "youtube-music": "https://music.youtube.com", "claude": "https://claude.ai" },
+        "apps": { "vscode": "Visual Studio Code", "notes": "Notes", "terminal": "Terminal", "calendar": "Calendar", "obsidian": "Obsidian" }
       }
     }
   },
   "buttons": [
-    { "id": "focus-mode", "label": "집중 모드", "icon": "moon", "tool": "mac/run_shortcut", "args": { "name": "focus" } },
+    { "id": "calendar", "label": "캘린더", "icon": "calendar", "tool": "mac/open_app", "args": { "name": "calendar" } },
     { "id": "youtube-music", "label": "유튜브 뮤직", "icon": "music", "tool": "mac/open_url", "args": { "name": "youtube-music" } },
     { "id": "vscode", "label": "VS Code", "icon": "code", "tool": "mac/open_app", "args": { "name": "vscode" } },
     { "id": "terminal", "label": "터미널", "icon": "terminal", "tool": "mac/open_app", "args": { "name": "terminal" } },
     { "id": "notes", "label": "메모", "icon": "note", "tool": "mac/open_app", "args": { "name": "notes" } },
     { "id": "claude", "label": "Claude", "icon": "spark", "tool": "mac/open_url", "args": { "name": "claude" } },
-    { "id": "github", "label": "GitHub", "icon": "branch", "tool": "mac/open_url", "args": { "name": "github" } }
+    { "id": "obsidian", "label": "Obsidian", "icon": "gem", "tool": "mac/open_app", "args": { "name": "obsidian" } }
   ]
 }
