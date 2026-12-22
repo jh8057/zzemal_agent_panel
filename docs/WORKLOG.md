@@ -90,4 +90,4 @@
 
 - R28 (PR #42, stacked on #34, includes #39): every screen redesigned as a ten-minute planner, light and dark; `spans` in `/api/study/history`; timer buttons on the Dashboard. Open: check on the real iPad; an icon already on the Home Screen keeps the old picture until it is added again.
 - R29 (PR #43): start and 10-minute effects, CSS only. Three.js was measured and left out: about 137 kB gzipped on top of 86 kB, and 2 to 3 dropped frames on first show. Open: check on the real iPad.
-- R30 (PR #44, stacked on #43): 나무 tab, a 3D tree from the month's study history. Checked in a browser without a GPU: no frames while still, a lost 3D context is rebuilt, 18 reopenings in a row work. Open: smoothness and lock / unlock on the real iPad.
+- R30 (PR #45, first merged as #44 into the #43 branch): 나무 tab, a 3D tree from the month's study history. Checked in a browser without a GPU: no frames while still, a lost 3D context is rebuilt, 18 reopenings in a row work. Open: smoothness and lock / unlock on the real iPad.
