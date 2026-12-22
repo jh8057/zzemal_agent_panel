@@ -4,6 +4,7 @@ import type { CardBus } from './cards.js';
 import type { EventStore } from './events.js';
 import { duration, goalLabel } from './format.js';
 import { BREAK_MAX_MINUTES, BREAK_MIN_MINUTES, GOAL_MAX_MINUTES, GOAL_MIN_MINUTES, type StudyStore, type StudySummary } from './study.js';
+import { studyHistory, type StudyHistory } from './studyHistory.js';
 import { lastDays, parseRange, workLog } from './workLog.js';
 
 export type StudyToolDeps = {
@@ -74,6 +75,57 @@ export function studyReport(s: StudySummary): StudyReport {
     lines,
   };
 }
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+export type HistoryReport = {
+  from: string;
+  to: string;
+  studyMinutes: number;
+  studyDays: number;
+  /** Days that reached the daily goal as set now; null without a goal. */
+  goalDays: number | null;
+  goalMinutes: number | null;
+  streak: { current: number; longest: number };
+  days: { date: string; studyMinutes: number; runs: number; aiMinutes: number; goalMet: boolean }[];
+  lines: string[];
+};
+
+/** Per-day 순공 and AI time over a range, as Korean lines plus the numbers in minutes. */
+export function historyReport(h: StudyHistory): HistoryReport {
+  const minutes = (ms: number) => Math.floor(ms / MIN);
+  const goalMs = h.goalMs;
+  const met = (ms: number) => goalMs !== null && ms >= goalMs;
+  const studyMs = h.days.reduce((sum, d) => sum + d.ms, 0);
+  const studyDays = h.days.filter((d) => d.ms > 0).length;
+  const goalDays = goalMs === null ? null : h.days.filter((d) => met(d.ms)).length;
+  const lines = [
+    `${h.from} ~ ${h.to} 순공 ${duration(studyMs)} · 공부한 날 ${studyDays}일${studyDays ? ` · 하루 평균 ${duration(studyMs / studyDays)}` : ''}`,
+    ...(goalMs === null ? [] : [`목표 ${goalLabel(goalMs)} 달성 ${goalDays}일`]),
+    `연속 ${h.streak.current}일 · 최장 ${h.streak.longest}일`,
+  ];
+  for (const d of h.days) {
+    if (d.ms === 0 && d.ai.ms === 0) continue;
+    const [y, m, day] = d.date.split('-').map(Number);
+    const weekday = WEEKDAYS[new Date(y, m - 1, day).getDay()];
+    const ai = d.ai.ms > 0 ? ` · AI ${duration(d.ai.ms)}` : '';
+    lines.push(`${d.date.slice(5)} (${weekday}) 순공 ${duration(d.ms)}${d.runs.length ? ` (${d.runs.length}회)` : ''}${ai}${met(d.ms) ? ' ✓' : ''}`);
+  }
+  return {
+    from: h.from,
+    to: h.to,
+    studyMinutes: minutes(studyMs),
+    studyDays,
+    goalDays,
+    goalMinutes: goalMs === null ? null : minutes(goalMs),
+    streak: h.streak,
+    days: h.days.map((d) => ({ date: d.date, studyMinutes: minutes(d.ms), runs: d.runs.length, aiMinutes: minutes(d.ai.ms), goalMet: met(d.ms) })),
+    lines,
+  };
+}
+
+const rangeError = (error: 'bad_range' | 'range_too_long') =>
+  error === 'range_too_long' ? '기간은 62일까지예요.' : 'from과 to는 YYYY-MM-DD이고 from이 to보다 늦으면 안 돼요.';
 
 const agentName = z.string().min(1).max(60).default('agent').describe('Who is asking, shown on the iPad');
 
@@ -290,6 +342,39 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
 
   const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
   server.registerTool(
+    'study_history',
+    {
+      title: '순공 history by day',
+      description:
+        '순공 per day (time and number of runs), AI session time, days that reached the daily goal and the study streak, over a range. ' +
+        'Defaults to the last 7 days; at most 62. Returns Korean lines (days without study or AI time left out) plus the numbers in minutes.',
+      inputSchema: {
+        from: day.optional().describe('First day, YYYY-MM-DD (server local time)'),
+        to: day.optional().describe('Last day, YYYY-MM-DD, inclusive'),
+      },
+      outputSchema: {
+        from: z.string(),
+        to: z.string(),
+        studyMinutes: z.number(),
+        studyDays: z.number(),
+        goalDays: z.number().nullable(),
+        goalMinutes: z.number().nullable(),
+        streak: z.object({ current: z.number(), longest: z.number() }),
+        days: z.array(z.object({ date: z.string(), studyMinutes: z.number(), runs: z.number(), aiMinutes: z.number(), goalMet: z.boolean() })),
+        lines: z.array(z.string()),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ from, to }) => {
+      const t = now();
+      const range = from || to ? parseRange(from ?? to, to ?? from) : lastDays(t, 7);
+      if ('error' in range) return { content: [{ type: 'text', text: rangeError(range.error) }], isError: true };
+      const report = historyReport(studyHistory(study, events, range.from, range.to, t));
+      return { content: [{ type: 'text', text: report.lines.join('\n') }], structuredContent: report };
+    },
+  );
+
+  server.registerTool(
     'work_log',
     {
       title: 'AI work log as Markdown',
@@ -313,10 +398,7 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
     async ({ from, to }) => {
       const t = now();
       const range = from || to ? parseRange(from ?? to, to ?? from) : lastDays(t, 7);
-      if ('error' in range) {
-        const text = range.error === 'range_too_long' ? '기간은 62일까지예요.' : 'from과 to는 YYYY-MM-DD이고 from이 to보다 늦으면 안 돼요.';
-        return { content: [{ type: 'text', text }], isError: true };
-      }
+      if ('error' in range) return { content: [{ type: 'text', text: rangeError(range.error) }], isError: true };
       const log = workLog(study, events, range.from, range.to, t);
       return {
         content: [{ type: 'text', text: log.markdown }],
