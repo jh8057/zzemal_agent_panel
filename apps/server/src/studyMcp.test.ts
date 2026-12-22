@@ -239,6 +239,39 @@ describe('AI sessions declared over MCP', () => {
     await Promise.all(clients.splice(0).map((c) => c.close()));
   });
 
+  it('lists open sessions (stale ones marked) and the ones that ended today', async () => {
+    const c = clock(at(14));
+    const study = new StudyStore(':memory:', c.now);
+    study.recordSession({ id: 'yday', agent: 'claude', title: '어제 작업', started: at(20, 0, 16), ended: at(21, 0, 16) });
+    study.recordSession({ id: 'done', agent: 'claude', title: '오전 정리', started: at(9), ended: at(10), summary: '끝' });
+    study.startSession({ id: 'cc-2', agent: 'claude-code', title: '기록 탭 손보기' });
+    c.set(at(1, 0, 16));
+    study.startSession({ id: 'old', agent: 'codex', title: '잊은 세션' });
+    c.set(at(15));
+    const agent = await agentFor(createApp({ now: c.now, study, sweepMs: 0 }));
+    clients.push(agent);
+
+    const res = await agent.callTool({ name: 'session_list', arguments: {} });
+    const { open, endedToday } = res.structuredContent as { open: { id: string; minutes: number; stale: boolean }[]; endedToday: { id: string; minutes: number }[] };
+    expect(open.map((s) => [s.id, s.minutes, s.stale])).toEqual([
+      ['cc-2', 60, false],
+      ['old', 38 * 60, true],
+    ]);
+    expect(endedToday.map((s) => [s.id, s.minutes])).toEqual([['done', 60]]);
+    expect((res.content as { text: string }[])[0].text.split('\n')).toEqual([
+      '진행 중인 AI 세션 2개',
+      '- 기록 탭 손보기 · claude-code · cc-2 · 진행 중 1시간 0분',
+      '- 잊은 세션 · codex · old · 진행 중 38시간 0분 (12시간 넘음, 끝내 주세요)',
+      '오늘 끝난 AI 세션 1개',
+      '- 오전 정리 · claude · done · 끝 1시간 0분',
+    ]);
+
+    await agent.callTool({ name: 'session_end', arguments: { session: 'old' } });
+    await agent.callTool({ name: 'session_end', arguments: { session: 'cc-2' } });
+    const after = await agent.callTool({ name: 'session_list', arguments: {} });
+    expect((after.content as { text: string }[])[0].text).toMatch(/^진행 중인 AI 세션이 없어요\.\n오늘 끝난 AI 세션 3개/);
+  });
+
   it('counts a declared session from start to end, once with its own activity, and shows a card at the end', async () => {
     const c = clock(at(14));
     const events = new EventStore(':memory:', c.now);

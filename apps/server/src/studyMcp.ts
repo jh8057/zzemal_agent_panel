@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { CardBus } from './cards.js';
 import type { EventStore } from './events.js';
 import { duration, goalLabel, weekday } from './format.js';
-import { BREAK_MAX_MINUTES, BREAK_MIN_MINUTES, GOAL_MAX_MINUTES, GOAL_MIN_MINUTES, type StudyStore, type StudySummary } from './study.js';
+import { AI_SESSION_MAX_MS, BREAK_MAX_MINUTES, BREAK_MIN_MINUTES, GOAL_MAX_MINUTES, GOAL_MIN_MINUTES, startOfDay, type StudyStore, type StudySummary } from './study.js';
 import { studyHistory, type StudyHistory } from './studyHistory.js';
 import { lastDays, parseRange, workLog } from './workLog.js';
 
@@ -303,6 +303,48 @@ export function registerStudyTools(server: McpServer, deps: StudyToolDeps) {
       cards.show({ agent, level: 'ok', title: `${agent}: AI 세션 끝 (${duration(minutes * MIN)})`, lines: [s.title, ...(done ? [done] : [])] });
       events.add({ agent, tool: 'session_end', input: s.title, status: 'ok', session: s.id, result: done ?? `AI 세션 ${duration(minutes * MIN)}` });
       return { content: [{ type: 'text', text: `AI session ${s.id} ended after ${minutes} min.` }], structuredContent: { id: s.id, minutes } };
+    },
+  );
+
+  const listed = z.object({
+    id: z.string(),
+    agent: z.string(),
+    title: z.string(),
+    started: z.string(),
+    ended: z.string().nullable(),
+    minutes: z.number(),
+    summary: z.string().nullable(),
+    stale: z.boolean(),
+  });
+  server.registerTool(
+    'session_list',
+    {
+      title: 'List AI sessions',
+      description:
+        'The AI sessions declared with session_start that are still open, and the ones that ended today, newest first. ' +
+        'Use it to find the id of a session to end. An open session older than 12 hours no longer counts toward AI time and is marked stale; end it with session_end.',
+      inputSchema: {},
+      outputSchema: { open: z.array(listed), endedToday: z.array(listed) },
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const t = now();
+      const all = study.sessionsSince(startOfDay(t).toISOString()).reverse();
+      const view = (s: (typeof all)[number]) => {
+        const end = s.ended === null ? t.getTime() : Date.parse(s.ended);
+        const stale = s.ended === null && t.getTime() - Date.parse(s.started) > AI_SESSION_MAX_MS;
+        return { id: s.id, agent: s.agent, title: s.title, started: s.started, ended: s.ended, minutes: Math.floor((end - Date.parse(s.started)) / MIN), summary: s.summary, stale };
+      };
+      const open = all.filter((s) => s.ended === null).map(view);
+      const endedToday = all.filter((s) => s.ended !== null).map(view);
+      const line = (s: ReturnType<typeof view>) =>
+        `- ${s.title} · ${s.agent} · ${s.id} · ${s.ended === null ? '진행 중' : '끝'} ${duration(s.minutes * MIN)}${s.stale ? ' (12시간 넘음, 끝내 주세요)' : ''}`;
+      const lines = [
+        open.length ? `진행 중인 AI 세션 ${open.length}개` : '진행 중인 AI 세션이 없어요.',
+        ...open.map(line),
+        ...(endedToday.length ? [`오늘 끝난 AI 세션 ${endedToday.length}개`, ...endedToday.map(line)] : []),
+      ];
+      return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { open, endedToday } };
     },
   );
 
