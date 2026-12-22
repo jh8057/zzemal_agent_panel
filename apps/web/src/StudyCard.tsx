@@ -68,11 +68,35 @@ function StudyGoal({ study }: { study: LiveStudy }) {
   );
 }
 
+/** 시작 / 계속, 일시정지 and 정지, whichever fit the timer's state. */
+function StudyActions({ study }: { study: LiveStudy }) {
+  const { state, busy } = study;
+  return (
+    <div className="study-actions">
+      {state !== 'running' && (
+        <button className="study-start" disabled={busy} onClick={() => void study.act('start')}>
+          {state === 'paused' ? '계속' : '시작'}
+        </button>
+      )}
+      {state === 'running' && (
+        <button className="study-pause" disabled={busy} onClick={() => void study.act('pause')}>
+          일시정지
+        </button>
+      )}
+      {state !== 'idle' && (
+        <button className="study-stop" disabled={busy} onClick={() => void study.act('stop')}>
+          정지
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Start/pause/stop for the 순공 timer, with the current run and today's total. */
 export function StudyCard({ study }: { study: LiveStudy | null }) {
   const mark = useTenMinuteMark(study ? study.runMs : null, study?.state === 'running');
   if (!study) return null;
-  const { state, busy } = study;
+  const { state } = study;
   return (
     <section className={`study-card study-${state}`} aria-label="순공 타이머">
       <div className="study-head">
@@ -80,27 +104,6 @@ export function StudyCard({ study }: { study: LiveStudy | null }) {
         <span className="study-state">{STATE_LABEL[state]}</span>
       </div>
       <p className="study-clock" aria-live="off">{clock(study.runMs)}</p>
-      <p className="study-today">
-        오늘 순공 <strong>{duration(study.todayMs)}</strong> · AI 세션 <strong>{duration(study.ai.todayMs)}</strong>
-      </p>
-      <StudyGoal study={study} />
-      <div className="study-actions">
-        {state !== 'running' && (
-          <button className="study-start" disabled={busy} onClick={() => void study.act('start')}>
-            {state === 'paused' ? '계속' : '시작'}
-          </button>
-        )}
-        {state === 'running' && (
-          <button className="study-pause" disabled={busy} onClick={() => void study.act('pause')}>
-            일시정지
-          </button>
-        )}
-        {state !== 'idle' && (
-          <button className="study-stop" disabled={busy} onClick={() => void study.act('stop')}>
-            정지
-          </button>
-        )}
-      </div>
       {state !== 'idle' && (
         <div className="study-blocks">
           <TenMinuteBlocks ms={study.runMs} live={state === 'running'} label="이번 회차" />
@@ -124,6 +127,11 @@ export function StudyCard({ study }: { study: LiveStudy | null }) {
           </button>
         </div>
       )}
+      <StudyActions study={study} />
+      <p className="study-today">
+        오늘 순공 <strong>{duration(study.todayMs)}</strong> · AI 세션 <strong>{duration(study.ai.todayMs)}</strong>
+      </p>
+      <StudyGoal study={study} />
       {study.error && <p className="study-error" role="alert">{study.error}</p>}
     </section>
   );
@@ -131,19 +139,20 @@ export function StudyCard({ study }: { study: LiveStudy | null }) {
 
 const DAY_LABEL = ['일', '월', '화', '수', '목', '금', '토'];
 
-/** Dashboard strip: today's 순공 and AI session time, with the last 7 days as small bars. */
+/** Dashboard strip: today's 순공 and AI session time, with the last 7 days as small bars and the timer's buttons. */
 export function StudyStrip({ study }: { study: LiveStudy | null }) {
   if (!study || study.week.length === 0) return null;
   const max = Math.max(...study.week.map((d) => d.ms), 60 * 60_000);
   return (
     <section className={`study-strip study-${study.state}`} aria-label="스터디 메이트">
-      <div className="strip-stat">
+      <div className="strip-stat strip-study">
         <span className="strip-label">{study.state === 'running' ? '순공 중' : '오늘 순공'}</span>
         <strong>{study.state === 'running' ? clock(study.runMs) : duration(study.todayMs)}</strong>
         {study.state === 'running' && <span className="strip-sub">오늘 {duration(study.todayMs)}</span>}
         {study.goalMs ? <StripGoal todayMs={study.todayMs} goalMs={study.goalMs} /> : null}
       </div>
-      <div className="strip-stat">
+      <StudyActions study={study} />
+      <div className="strip-stat strip-ai">
         <span className="strip-label">AI 세션</span>
         <strong>{duration(study.ai.todayMs)}</strong>
         <span className="strip-sub">
@@ -161,6 +170,7 @@ export function StudyStrip({ study }: { study: LiveStudy | null }) {
           );
         })}
       </ol>
+      {study.error && <p className="study-error" role="alert">{study.error}</p>}
     </section>
   );
 }

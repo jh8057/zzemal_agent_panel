@@ -42,6 +42,33 @@ describe('study history', () => {
     expect(h.streak).toEqual({ current: 3, longest: 3 });
   });
 
+  it('gives the spans for the day grid, leaving pauses out', async () => {
+    let t = at(20, 9).getTime();
+    const now = () => new Date(t);
+    const study = new StudyStore(':memory:', now);
+    const events = new EventStore(':memory:', now);
+    study.start();
+    t = at(20, 9, 20).getTime();
+    study.pause();
+    t = at(20, 9, 40).getTime();
+    study.start();
+    t = at(20, 10).getTime();
+    study.stop();
+    events.add({ agent: 'claude', tool: 'Edit', input: 'x', session: 'cc', time: at(20, 11).toISOString(), status: 'ok' });
+    events.add({ agent: 'claude', tool: 'Edit', input: 'y', session: 'cc', time: at(20, 11, 5).toISOString(), status: 'ok' });
+    t = at(20, 12).getTime();
+    const app = createApp({ now, study, events, sweepMs: 0 });
+    const h = await (await app.request('/api/study/history?from=2026-12-20&to=2026-12-20')).json();
+    expect(h.days[0].runs).toHaveLength(1);
+    expect(h.days[0].spans).toEqual({
+      study: [
+        { start: at(20, 9).toISOString(), end: at(20, 9, 20).toISOString() },
+        { start: at(20, 9, 40).toISOString(), end: at(20, 10).toISOString() },
+      ],
+      ai: [{ start: at(20, 11).toISOString(), end: at(20, 11, 5).toISOString() }],
+    });
+  });
+
   it('counts an event at midnight only on its own day, and drops a forgotten open session after 12 hours', async () => {
     const now = () => at(20, 15);
     const study = new StudyStore(':memory:', () => at(1, 9));

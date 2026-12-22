@@ -43,7 +43,7 @@ export function RoutineCard({ routines }: { routines: LiveRoutines }) {
         list && (
           <ul className="routine-list">
             {list.routines.map((r) => (
-              <li key={r.id} className={`routine-row routine-${r.state}`} aria-label={r.title}>
+              <li key={r.id} className={`routine-row routine-${r.state === 'last' && r.perWeek === 7 ? 'due' : r.state}`} aria-label={r.title}>
                 <div className="routine-name">
                   <strong>{r.title}</strong>
                   <span>

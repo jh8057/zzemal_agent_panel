@@ -1,5 +1,6 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import { fetchPanel, runAction, type PanelButton, type ResultCard } from './api';
+import { PanelIcon } from './PanelIcon';
 import { StudyCard } from './StudyCard';
 import { RoutineCard } from './RoutineCard';
 import type { LiveStudy } from './useStudy';
@@ -59,43 +60,43 @@ export function PanelTab({ study = null, routines = null }: { study?: LiveStudy 
   return (
     <div className="panel">
       <StudyCard study={study} />
-      {routines && <RoutineCard routines={routines} />}
+      <div className="panel-side">
+        {routines && <RoutineCard routines={routines} />}
+        {confirm && (
+          <section className="result-card confirm-card" aria-label="실행 확인">
+            <h2>{confirm.message}</h2>
+            <div className="confirm-actions">
+              <button className="confirm-yes" onClick={() => run(confirm.button, true)}>
+                실행
+              </button>
+              <button className="confirm-no" onClick={() => setConfirm(null)}>
+                취소
+              </button>
+            </div>
+          </section>
+        )}
+        {card && (
+          <section className={`result-card result-${card.status}`} aria-label="실행 결과" aria-live="polite">
+            <h2>{card.title}</h2>
+            <ul>
+              {card.lines.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
       <div className="button-grid">
-        {load.buttons.map((b, i) => (
+        {load.buttons.map((b) => (
           <button
             key={b.id}
             className={b.risky ? 'panel-button risky' : 'panel-button'}
-            style={{ '--i': i } as CSSProperties}
             disabled={busy !== null || confirm !== null} aria-busy={busy === b.id} onClick={() => press(b)}>
-            {b.icon && <span className="panel-icon" aria-hidden="true">{b.icon}</span>}
+            {b.icon && <PanelIcon icon={b.icon} />}
             <span className="panel-label">{b.label}</span>
-            <span className="panel-tool" aria-hidden="true">{b.tool}</span>
           </button>
         ))}
       </div>
-      {confirm && (
-        <section className="result-card confirm-card" aria-label="실행 확인">
-          <h2>{confirm.message}</h2>
-          <div className="confirm-actions">
-            <button className="confirm-yes" onClick={() => run(confirm.button, true)}>
-              실행
-            </button>
-            <button className="confirm-no" onClick={() => setConfirm(null)}>
-              취소
-            </button>
-          </div>
-        </section>
-      )}
-      {card && (
-        <section className={`result-card result-${card.status}`} aria-label="실행 결과" aria-live="polite">
-          <h2>{card.title}</h2>
-          <ul>
-            {card.lines.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
   );
 }

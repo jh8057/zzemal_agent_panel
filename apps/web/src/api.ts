@@ -121,11 +121,14 @@ export async function pair(code: string): Promise<void> {
 }
 
 export type HistorySession = { id: string; agent: string; title: string; started: string; ended: string | null; summary: string | null };
+export type Span = { start: string; end: string };
 export type HistoryDay = {
   date: string;
   ms: number;
   runs: { start: string; end: string; ms: number }[];
   ai: { ms: number; sessions: number; declared: HistorySession[] };
+  /** For the 10-minute day grid; missing from older servers. */
+  spans?: { study: Span[]; ai: Span[] };
 };
 export type StudyHistory = {
   from: string;

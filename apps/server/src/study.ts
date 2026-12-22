@@ -281,12 +281,12 @@ export const AI_LOOKBACK_MS = 6 * 3600_000;
 export const aiWindowStart = (now: Date) => new Date(startOfDay(now).getTime() - AI_LOOKBACK_MS).toISOString();
 
 /**
- * Time AI sessions were open today, from activity events: per session (or per agent when there is no session id),
+ * When AI sessions were open today, from activity events: per session (or per agent when there is no session id),
  * from the first to the last event, split wherever nothing happened for more than `gapMs`, plus sessions an agent
  * declared with `session_start` / `session_end`.
- * Panel button presses are not AI work and are left out.
+ * Panel button presses are not AI work and are left out. Spans of different sessions may overlap.
  */
-export function aiTime(
+export function aiSpans(
   events: ActivityEvent[],
   dayStart: Date,
   now: Date,
@@ -294,7 +294,7 @@ export function aiTime(
   declared: AiSession[] = [],
   /** End of the window to count (default: one day after `dayStart`), for totals over a range. */
   windowEnd?: Date,
-): { todayMs: number; sessions: number; open: number } {
+): { spans: { start: number; end: number }[]; sessions: number; open: number } {
   const groups = new Map<string, { start: number; end: number }[]>();
   // Sessions an agent declared over MCP count from start to end (or now, up to AI_SESSION_MAX_MS), merged with
   // activity that carries the same session id.
@@ -315,7 +315,7 @@ export function aiTime(
     list.push({ start, end });
     groups.set(key, list);
   }
-  let todayMs = 0;
+  const spans: { start: number; end: number }[] = [];
   let sessions = 0;
   const from = dayStart.getTime();
   const to = Math.min(windowEnd ? windowEnd.getTime() : from + DAY, now.getTime());
@@ -326,7 +326,7 @@ export function aiTime(
       if (!cur) return;
       const ms = overlap(cur.start, cur.end, from, to);
       if (ms > 0 || (cur.start >= from && cur.start < to)) sessions++;
-      todayMs += ms;
+      if (ms > 0) spans.push({ start: Math.max(cur.start, from), end: Math.min(cur.end, to) });
     };
     for (const iv of list) {
       if (cur && iv.start - cur.end <= gapMs) cur.end = Math.max(cur.end, iv.end);
@@ -337,5 +337,11 @@ export function aiTime(
     }
     flush();
   }
-  return { todayMs, sessions, open };
+  return { spans, sessions, open };
+}
+
+/** `aiSpans` as a total: how long AI sessions were open today, and how many. */
+export function aiTime(...args: Parameters<typeof aiSpans>): { todayMs: number; sessions: number; open: number } {
+  const { spans, sessions, open } = aiSpans(...args);
+  return { todayMs: spans.reduce((sum, s) => sum + s.end - s.start, 0), sessions, open };
 }

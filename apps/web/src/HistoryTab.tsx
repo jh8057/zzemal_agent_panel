@@ -1,11 +1,12 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import { fetchHistory, type HistoryDay, type StudyHistory } from './api';
 import { duration, goalLabel } from './useStudy';
+import { dayKey } from './useNow';
+import { DayGrid } from './DayGrid';
 import { TenMinuteBlocks } from './TenMinutes';
 import { WorkLogPanel, workLogRanges } from './WorkLogPanel';
 
 const two = (n: number) => String(n).padStart(2, '0');
-export const dayKey = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 const hm = (iso: string) => {
   const d = new Date(iso);
   return `${two(d.getHours())}:${two(d.getMinutes())}`;
@@ -153,13 +154,14 @@ function DayDetail({ day }: { day: HistoryDay | undefined }) {
   const [y, m, d] = day.date.split('-').map(Number);
   const label = new Date(y, m - 1, d).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
   return (
-    <section className="day-detail" aria-label="하루 기록" style={{ '--i': 0 } as CSSProperties}>
+    <section className="day-detail" aria-label="하루 기록">
       <h3>{label}</h3>
       <p className="day-total">
         순공 <strong>{duration(day.ms)}</strong> · AI 세션 <strong>{duration(day.ai.ms)}</strong>
         {day.ai.sessions > 0 && ` (${day.ai.sessions}회)`}
       </p>
       {day.runs.length === 0 && day.ai.declared.length === 0 && <p className="day-empty">이날은 기록이 없어요.</p>}
+      {(day.ms > 0 || day.ai.ms > 0) && <DayGrid day={day} title="하루 시간표" />}
       {day.runs.length > 0 && (
         <ul className="day-runs" aria-label="순공 회차">
           {day.runs.map((r) => (

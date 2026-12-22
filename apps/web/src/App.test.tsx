@@ -22,6 +22,27 @@ describe('App', () => {
     expect(screen.getByRole('tab', { name: '패널' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('fills the day grid on the dashboard from today\'s history', async () => {
+    const d = new Date();
+    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const spans = { study: [{ start: start.toISOString(), end: new Date(start.getTime() + 20 * 60_000).toISOString() }], ai: [] };
+    const history = { days: [{ date, ms: 20 * 60_000, runs: [], ai: { ms: 0, sessions: 0, declared: [] }, spans }], streak: { current: 1, longest: 1 } };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === `/api/study/history?from=${date}&to=${date}` ? new Response(JSON.stringify(history)) : apiFetch(url))));
+    render(<App />);
+    const grid = await screen.findByRole('region', { name: '오늘 하루' });
+    expect(grid.querySelectorAll('.cell-study')).toHaveLength(2);
+  });
+
+  it('shows the running timer in the rail on other screens, and opens the panel from it', async () => {
+    const running = { ...study, state: 'running', runMs: 10 * 60_000 };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === '/api/study' ? new Response(JSON.stringify(running)) : apiFetch(url))));
+    render(<App />);
+    await userEvent.click(screen.getByRole('tab', { name: '프롬프트' }));
+    await userEvent.click(await screen.findByRole('button', { name: /순공 중 0:10:0/ }));
+    expect(screen.getByRole('heading', { name: '패널' })).toBeInTheDocument();
+  });
+
   it('keeps the break nudge dismissed after leaving the panel tab and coming back', async () => {
     const running = { ...study, state: 'running', runMs: 60 * 60_000, segmentMs: 55 * 60_000 };
     vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('/api/study') ? new Response(JSON.stringify(running)) : apiFetch(url))));

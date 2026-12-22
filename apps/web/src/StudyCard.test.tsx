@@ -52,13 +52,15 @@ describe('study mate', () => {
     expect(card).toHaveTextContent('AI 세션 1시간 30분');
     expect(screen.queryByRole('button', { name: '정지' })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: '시작' }));
-    expect(await screen.findByRole('button', { name: '일시정지' })).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: '시작' }));
+    expect(await within(card).findByRole('button', { name: '일시정지' })).toBeInTheDocument();
     expect(card).toHaveClass('study-running');
-    await userEvent.click(screen.getByRole('button', { name: '일시정지' }));
-    expect(await screen.findByRole('button', { name: '계속' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '정지' }));
-    expect(await screen.findByRole('button', { name: '시작' })).toBeInTheDocument();
+    // The dashboard strip carries the same buttons.
+    const strip = within(screen.getByRole('region', { name: '스터디 메이트' }));
+    await userEvent.click(strip.getByRole('button', { name: '일시정지' }));
+    expect(await within(card).findByRole('button', { name: '계속' })).toBeInTheDocument();
+    await userEvent.click(strip.getByRole('button', { name: '정지' }));
+    expect(await within(card).findByRole('button', { name: '시작' })).toBeInTheDocument();
     expect(posts).toEqual(['/api/study/start', '/api/study/pause', '/api/study/stop']);
   });
 

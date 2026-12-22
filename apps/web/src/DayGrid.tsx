@@ -1,0 +1,61 @@
+import { memo, type CSSProperties } from 'react';
+import type { HistoryDay, Span } from './api';
+
+const CELL_MS = 10 * 60_000;
+
+/** The part of a 10-minute cell that `spans` cover, from the first to the last covered moment, as 0 to 1; null when none. */
+export function cover(spans: Span[], from: number): [number, number] | null {
+  let a = Infinity;
+  let b = -Infinity;
+  for (const s of spans) {
+    const start = Math.max(Date.parse(s.start), from);
+    const end = Math.min(Date.parse(s.end), from + CELL_MS);
+    if (end <= start) continue;
+    a = Math.min(a, start);
+    b = Math.max(b, end);
+  }
+  return b > a ? [(a - from) / CELL_MS, (b - from) / CELL_MS] : null;
+}
+
+const mark = (c: [number, number]) => ({ '--a': `${c[0] * 100}%`, '--b': `${(1 - c[1]) * 100}%` }) as CSSProperties;
+
+/**
+ * A day as a ten-minute planner: one column per hour, six cells of ten minutes from top to bottom.
+ * 순공 colours the cell, an open AI session underlines it. `now` outlines the current cell.
+ */
+export const DayGrid = memo(function DayGrid({ day, title, now }: { day: HistoryDay; title: string; now?: number }) {
+  if (!day.spans) return null;
+  const { study, ai } = day.spans;
+  const [y, m, d] = day.date.split('-').map(Number);
+  return (
+    <section className="day-grid" aria-label={title}>
+      <header className="day-grid-head">
+        <h2>{title}</h2>
+        <span className="key key-study">순공</span>
+        <span className="key key-ai">AI 세션</span>
+      </header>
+      <div className="hours" aria-hidden="true">
+        {Array.from({ length: 24 }, (_, h) => {
+          const current = now !== undefined && now >= new Date(y, m - 1, d, h).getTime() && now < new Date(y, m - 1, d, h + 1).getTime();
+          return (
+            <div key={h} className={current ? 'hour current' : 'hour'}>
+              <span className="hour-label">{h}</span>
+              {Array.from({ length: 6 }, (_, i) => {
+                const from = new Date(y, m - 1, d, h, i * 10).getTime();
+                const s = cover(study, from);
+                const a = cover(ai, from);
+                const isNow = now !== undefined && now >= from && now < from + CELL_MS;
+                return (
+                  <span key={i} className={isNow ? 'cell now' : 'cell'}>
+                    {s && <i className="cell-study" style={mark(s)} />}
+                    {a && <i className="cell-ai" style={mark(a)} />}
+                  </span>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+});
