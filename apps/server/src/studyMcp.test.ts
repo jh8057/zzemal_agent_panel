@@ -136,6 +136,53 @@ describe('study tools on the panel MCP server', () => {
   });
 });
 
+describe('study_history tool', () => {
+  const clients: Client[] = [];
+  afterEach(async () => {
+    await Promise.all(clients.splice(0).map((c) => c.close()));
+  });
+
+  it('gives 순공 and AI time per day, goal days and the streak, and refuses a bad range', async () => {
+    const c = clock(at(21));
+    const study = new StudyStore(':memory:', c.now);
+    study.record(at(20, 0, 15), at(21, 30, 15)); // Tue 90 min
+    study.record(at(9, 0, 16), at(10, 0, 16)); // Wed 60 min
+    study.record(at(14, 0, 16), at(14, 30, 16)); // Wed 30 min more
+    study.record(at(19), at(19, 30)); // Thu (today) 30 min
+    study.recordSession({ id: 'cc', agent: 'claude-code', title: '정리', started: at(22, 0, 16), ended: at(22, 45, 16) });
+    study.setGoal(90);
+    const agent = await agentFor(createApp({ now: c.now, study, sweepMs: 0 }));
+    clients.push(agent);
+
+    const res = await agent.callTool({ name: 'study_history', arguments: { from: '2026-12-14', to: '2026-12-17' } });
+    expect(res.structuredContent).toMatchObject({
+      from: '2026-12-14',
+      to: '2026-12-17',
+      studyMinutes: 210,
+      studyDays: 3,
+      goalDays: 2,
+      goalMinutes: 90,
+      streak: { current: 3, longest: 3 },
+    });
+    expect((res.structuredContent as { days: unknown[] }).days[2]).toEqual({ date: '2026-12-16', studyMinutes: 90, runs: 2, aiMinutes: 45, goalMet: true });
+    expect((res.content as { text: string }[])[0].text.split('\n')).toEqual([
+      '2026-12-14 ~ 2026-12-17 순공 3시간 30분 · 공부한 날 3일 · 하루 평균 1시간 10분',
+      '목표 1시간 30분 달성 2일',
+      '연속 3일 · 최장 3일',
+      '12-15 (화) 순공 1시간 30분 (1회) ✓',
+      '12-16 (수) 순공 1시간 30분 (2회) · AI 45분 ✓',
+      '12-17 (목) 순공 30분 (1회)',
+    ]);
+
+    // Default: the last 7 days up to today.
+    const week = await agent.callTool({ name: 'study_history', arguments: {} });
+    expect(week.structuredContent).toMatchObject({ from: '2026-12-11', to: '2026-12-17', studyMinutes: 210 });
+
+    const bad = await agent.callTool({ name: 'study_history', arguments: { from: '2026-12-17', to: '2026-12-01' } });
+    expect(bad.isError).toBe(true);
+  });
+});
+
 describe('studyReport', () => {
   it('handles an empty week', () => {
     const s: StudySummary = {

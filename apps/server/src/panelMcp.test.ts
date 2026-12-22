@@ -40,6 +40,7 @@ describe('panel MCP server', () => {
       'show_card',
       'study_break',
       'study_goal',
+      'study_history',
       'study_pause',
       'study_report',
       'study_start',
@@ -132,7 +133,7 @@ describe('panel MCP server', () => {
     await expect(agentFor(app)).rejects.toThrow();
     const client = await agentFor(app, 'test-token');
     clients.push(client);
-    expect((await client.listTools()).tools).toHaveLength(12);
+    expect((await client.listTools()).tools).toHaveLength(13);
   });
 });
 
