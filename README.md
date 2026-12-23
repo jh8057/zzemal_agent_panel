@@ -1,6 +1,6 @@
 # zzemal_agent_panel
 
-An iPad "cockpit" for AI agents. A tablet on the desk shows what agents are doing, lets you approve risky tool calls, and runs MCP tools at the press of a button. When idle it becomes a wall dashboard.
+An iPad "cockpit" for AI agents. A tablet on the desk shows what agents are doing, lets you answer approval requests that agents send to the panel, and runs MCP tools at the press of a button. When idle it becomes a wall dashboard.
 
 > Version 1.0. The planned features are in; ideas left for later are in [BACKLOG.md](BACKLOG.md).
 
@@ -62,7 +62,7 @@ git pull && npm install && npm run build && npm start
 ## What it does
 
 - **Panel tab**: a 순공 timer, this week's routines, music and volume for the Mac (play / pause, previous, next and a volume slider), then a grid of buttons defined in one config file (focus mode, music, VS Code, Terminal, notes and so on). Each button calls an MCP tool through the panel server.
-- **Activity tab**: live agent sessions (SSE): a card per session saying whether it is working, needs you or is done, and a conversation feed (request → steps → answer), plus approve / reject cards for risky actions (human in the loop).
+- **Activity tab**: live agent sessions (SSE): a card per session saying whether it is working, needs you or is done, and a conversation feed (request → steps → answer), plus allow / reject cards when an agent asks through the panel's `request_approval` tool. Claude Code's and Codex's own permission prompts only show as **확인 필요**; answer those on the Mac.
 - **Prompts tab (프롬프트)**: a library of prompts you use often. One tap pastes one into the AI's input box on the Mac (Claude Code, a chat window), or pastes and sends it.
 - **Trackpad tab**: the iPad as a mouse and keyboard for the Mac.
 - **History tab (기록)**: a month calendar shaded by 순공, the study streak, time by activity tag, and each day's runs and AI sessions.
