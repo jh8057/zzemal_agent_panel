@@ -15,6 +15,7 @@ import { isRiskyInConfig, splitTool, type PanelConfig } from './panel.js';
 import { Pairing } from './pairing.js';
 import { MAX_ROUTINES, parseRoutineInput, RoutineStore } from './routines.js';
 import { FakePromptPaster, parsePromptInput, PromptStore, type PromptPaster } from './prompts.js';
+import { VERSION } from './version.js';
 import { FakeMediaControl, isMediaKey, parseVolume, type MediaControl } from './media.js';
 
 /** Result card shown on the iPad after a button runs. */
@@ -57,8 +58,6 @@ export type AppOptions = {
 const OPEN_ROUTES = new Set(['/api/health', '/api/pair', '/api/hooks/claude', '/api/hooks/codex']);
 
 export type ActionResult = { buttonId: string; tool: string; card: ResultCard; durationMs: number };
-
-export const VERSION = '0.1.0';
 
 export function createApp(options: AppOptions = {}) {
   const now = options.now ?? (() => new Date());

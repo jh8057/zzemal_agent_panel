@@ -4,6 +4,7 @@ import type { Approvals } from './approvals.js';
 import type { CardBus } from './cards.js';
 import type { EventStore } from './events.js';
 import { registerStudyTools, type StudyToolDeps } from './studyMcp.js';
+import { VERSION } from './version.js';
 
 export type PanelMcpDeps = {
   events: EventStore;
@@ -21,7 +22,7 @@ const agentName = z.string().min(1).max(60).default('agent').describe('Who is as
 export function createPanelMcpServer(deps: PanelMcpDeps): McpServer {
   const { events, approvals, cards } = deps;
   const progressEveryMs = deps.progressEveryMs ?? 10_000;
-  const server = new McpServer({ name: 'zzemal-agent-panel', version: '0.1.0' });
+  const server = new McpServer({ name: 'zzemal-agent-panel', version: VERSION });
 
   server.registerTool(
     'show_card',
