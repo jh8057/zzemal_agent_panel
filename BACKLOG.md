@@ -57,6 +57,7 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R36. (PR #51) Small: `study_report` adds yesterday's 순공 next to today's (`yesterdayMinutes`).
 - [x] R37. (PR #52) Activity tags for 순공 (owner's pick, 2026-12-23): 이력서 작성, 개발, 글쓰기, 책읽기 to start with, add and remove on the timer card; time by tag on the timer card, in 기록 (day, run, week, month) and in `study_report` / `study_history`; `study_tag` MCP tool.
 - [x] R38. (PR #53) Volume and playback (owner's pick, 2026-12-23): on the Panel tab, a slider to set the Mac's output volume and buttons for play/pause, previous and next track. Server: allow-listed actions only (no free shell): volume as a number 0 to 100, media keys. Built and tested on fake data with a fake executor; the PR says what to check on the real Mac (AppleScript `set volume output volume`, media keys through the trackpad helper, Accessibility permission).
+- [x] R39. (PR #54) Weekly report (owner asked, 2026-12-24): last week's 순공, time by activity tag and goal days; one line on the Dashboard on Mondays, 지난주 리포트 in 기록 on any day.
 
 ## Phase 2 (needs the Mac mini)
 
