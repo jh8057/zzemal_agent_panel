@@ -119,4 +119,4 @@
 
 ## 2026-12-24 (nightly)
 
-- R38 (PR #PRNUM): music and volume on the Panel tab (⏮ ⏯ ⏭ and a 0 to 100 slider). Volume through `osascript`, media keys through the trackpad helper; fake in demo and in the cloud. Open: not tried on the real Mac yet (the Swift change was not compiled here); the PR lists what to check.
+- R38 (PR #53): music and volume on the Panel tab (⏮ ⏯ ⏭ and a 0 to 100 slider). Volume through `osascript`, media keys through the trackpad helper; fake in demo and in the cloud. Open: not tried on the real Mac yet (the Swift change was not compiled here); the PR lists what to check.
