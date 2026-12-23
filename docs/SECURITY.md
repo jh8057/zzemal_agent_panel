@@ -12,7 +12,7 @@ Design notes on what the panel may do, who may ask it, and what is still open. T
 
 ## Pairing
 
-- With `PANEL_PAIRING_CODE` set, every iPad route (`/api/*` except health, pairing and the Claude Code hooks, plus the trackpad WebSocket) answers `401 not_paired` until the device has paired once.
+- With `PANEL_PAIRING_CODE` set, every iPad route (`/api/*` except health, pairing and the Claude Code and Codex hooks, plus the trackpad WebSocket) answers `401 not_paired` until the device has paired once.
 - Pairing (`POST /api/pair`) compares the code in constant time and sets `panel_session`, an HMAC of the code under a random server secret (`data/session-secret`, created on first run, mode 600), so a cookie cannot be computed from a guessed code: HttpOnly (page scripts cannot read it), SameSite=Strict (other sites cannot make the iPad send it), no Secure flag because the panel is plain HTTP on the LAN. Changing the code signs every device out.
 - Five wrong codes in a row lock pairing for a minute.
 - Without a code the server warns at start and is open to anyone on the network. Real Mac executors should only run with a code set.
@@ -44,5 +44,5 @@ Design notes on what the panel may do, who may ask it, and what is still open. T
 
 ## Known gaps
 
-- **Transport.** Plain HTTP on the LAN. Fine for fake data; for real use, keep it on the home network and consider a local TLS proxy.
+- **Transport.** Plain HTTP on the LAN. Keep it on the home network, or put a local TLS proxy in front.
 - **Real executors.** Mac quick actions and trackpad input are real on macOS, only behind pairing. Anyone who has paired can drive the Mac's pointer and keyboard, so keep the pairing code private.

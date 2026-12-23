@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { execFile } from 'node:child_process';
 import { z } from 'zod';
+import { VERSION } from './version.js';
 
 /** Named things the Mac may open, from `panel.config.json`. Tools take these names, never raw URLs or paths. */
 export type MacTargets = {
@@ -120,7 +121,7 @@ const TOOLS = [
 
 /** MCP server with fixed Mac actions. Only names listed in `targets` can run. */
 export function createMacActionsServer(targets: MacTargets, executor: MacExecutor): McpServer {
-  const server = new McpServer({ name: 'mac-actions', version: '0.1.0' });
+  const server = new McpServer({ name: 'mac-actions', version: VERSION });
   for (const { tool, list, title } of TOOLS) {
     const names = Object.keys(targets[list] ?? {});
     server.registerTool(

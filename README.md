@@ -2,7 +2,7 @@
 
 An iPad "cockpit" for AI agents. A tablet on the desk shows what agents are doing, lets you approve risky tool calls, and runs MCP tools at the press of a button. When idle it becomes a wall dashboard.
 
-> Status: early. Built step by step from [BACKLOG.md](BACKLOG.md).
+> Version 1.0. The planned features are in; ideas left for later are in [BACKLOG.md](BACKLOG.md).
 
 ## Try the demo
 
@@ -25,7 +25,41 @@ Demo mode uses a fresh database in a temp folder (nothing is written to `data/`)
 
 Screenshots come from `node scripts/screenshots.mjs` against a running demo (needs Playwright). Everything in them is fake data. `node scripts/check-activity-layout.mjs` checks the same way that the Activity tab fits iPad screens (portrait and landscape, light and dark): the page does not scroll, and the 세션 and 대화 columns scroll on their own.
 
-## What it does (planned MVP)
+## Set up on your Mac
+
+You need a Mac that stays on, Node 22.13 or newer, and an iPad on the same network. For the trackpad, prompt pasting and media keys you also need the Xcode Command Line Tools (`xcode-select --install`).
+
+1. Get the code and create `.env`:
+
+   ```bash
+   git clone https://github.com/jh8057/zzemal_agent_panel.git
+   cd zzemal_agent_panel
+   npm install
+   cp .env.example .env
+   openssl rand -hex 24   # prints a random value for PANEL_MCP_TOKEN
+   ```
+
+2. In `.env`, replace both `change-me` values: `PANEL_PAIRING_CODE` (your own code, 6 characters or more) and `PANEL_MCP_TOKEN` (the random value). Without a pairing code nothing real happens on the Mac.
+3. In [`panel.config.json`](panel.config.json), keep the buttons for apps and pages you use (see [Panel buttons](#panel-buttons-and-mcp-servers)).
+4. Build and start. The server runs as long as this Terminal window stays open:
+
+   ```bash
+   npm run build && npm start
+   ```
+
+5. On the iPad, open `http://<mac-lan-address>:8787` in Safari and enter the pairing code (`ipconfig getifaddr en0` often prints the address; System Settings > Network always shows it). Then Share → Add to Home Screen. To keep the panel on screen, set Auto-Lock to Never and use Guided Access.
+6. Use the Trackpad tab once. macOS asks for **Accessibility** permission for the app that runs the server (Terminal, for example): allow it in System Settings > Privacy & Security > Accessibility, then restart the server.
+7. Optional: show your agents' work on the 활동 tab. See [Claude Code activity](#claude-code-activity-real-data), [Codex activity](#codex-activity-real-data) and [Panel MCP server](#panel-mcp-server-for-agents).
+
+**Update:** stop the server (Ctrl+C), then run this and reload the iPad:
+
+```bash
+git pull && npm install && npm run build && npm start
+```
+
+**Back up:** your records are in `data/` (git-ignored). Stop the server and copy that folder somewhere safe. If `PANEL_DB` is set, copy that file too.
+
+## What it does
 
 - **Panel tab**: a 순공 timer, this week's routines, music and volume for the Mac (play / pause, previous, next and a volume slider), then a grid of buttons defined in one config file (focus mode, music, VS Code, Terminal, notes and so on). Each button calls an MCP tool through the panel server.
 - **Activity tab**: live agent sessions (SSE): a card per session saying whether it is working, needs you or is done, and a conversation feed (request → steps → answer), plus approve / reject cards for risky actions (human in the loop).
@@ -201,11 +235,11 @@ The Dashboard tab shows a large clock with the date (the iPad's own time zone) a
 
 ### Pairing
 
-Set `PANEL_PAIRING_CODE` in `.env` (6 characters or more). The iPad then shows a "이 기기 연결하기" screen once; after the right code it gets a session cookie (HttpOnly, SameSite=Strict, kept 400 days) and the panel opens. Every iPad route needs that cookie: `/api/*` (except `/api/health`, `/api/pair`, and `/api/hooks/claude`, which has its own bearer token) and the trackpad WebSocket. Five wrong codes in a row lock pairing for a minute. Changing the code signs every device out. Without a code the server warns at start and stays open to the network. `npm run demo` skips pairing.
+Set `PANEL_PAIRING_CODE` in `.env` (6 characters or more). The iPad then shows a "이 기기 연결하기" screen once; after the right code it gets a session cookie (HttpOnly, SameSite=Strict, kept 400 days) and the panel opens. Every iPad route needs that cookie: `/api/*` (except `/api/health`, `/api/pair`, and the agent hooks `/api/hooks/claude` and `/api/hooks/codex`, which have their own bearer token) and the trackpad WebSocket. Five wrong codes in a row lock pairing for a minute. Changing the code signs every device out. Without a code the server warns at start and stays open to the network. `npm run demo` skips pairing.
 
 Machine-specific values (port, LAN address, pairing code) live in `.env` at the repo root, which is git-ignored and loaded when the server starts (variables already set in the shell win). See `.env.example`. Never commit real values.
 
-What the panel may run, who may ask it, and the open gaps (pairing comes in Phase 2) are in [docs/SECURITY.md](docs/SECURITY.md).
+What the panel may run, who may ask it, and the known gaps are in [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Development
 
@@ -218,6 +252,6 @@ npm run build && npm start   # one server on :8787 serves the API and the built 
 npm run demo                 # the same, with a throwaway database full of made-up data
 ```
 
-On the iPad: open `http://<mac-mini-lan-address>:8787` in Safari, then Share → Add to Home Screen. Regenerate icons with `node scripts/make-icons.mjs`.
+Regenerate icons with `node scripts/make-icons.mjs`.
 
-See [CLAUDE.md](CLAUDE.md) for conventions and [docs/PLAN.md](docs/PLAN.md) for the plan.
+See [CLAUDE.md](CLAUDE.md) for conventions and [docs/PLAN.md](docs/PLAN.md) for the original plan.

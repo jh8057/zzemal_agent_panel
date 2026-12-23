@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createApp, VERSION } from './app.js';
+import { createApp } from './app.js';
+import { VERSION } from './version.js';
 
 describe('panel server', () => {
   it('reports health', async () => {

@@ -1,6 +1,6 @@
 # Backlog
 
-Top unchecked item first. Up to 4 items per night, each as its own PR. Phase 1 uses fake data only.
+What was built, in order, and what is left. Version 1.0 closed the planned work on 2026-12-24.
 
 ## Phase 1 (cloud, fake data)
 
@@ -58,13 +58,26 @@ Goal: something the owner can use every day instead of a demo. Direction: study 
 - [x] R37. (PR #52) Activity tags for 순공 (owner's pick, 2026-12-23): 이력서 작성, 개발, 글쓰기, 책읽기 to start with, add and remove on the timer card; time by tag on the timer card, in 기록 (day, run, week, month) and in `study_report` / `study_history`; `study_tag` MCP tool.
 - [x] R38. (PR #53) Volume and playback (owner's pick, 2026-12-23): on the Panel tab, a slider to set the Mac's output volume and buttons for play/pause, previous and next track. Server: allow-listed actions only (no free shell): volume as a number 0 to 100, media keys. Built and tested on fake data with a fake executor; the PR says what to check on the real Mac (AppleScript `set volume output volume`, media keys through the trackpad helper, Accessibility permission).
 
-## Phase 2 (needs the Mac mini)
+## 1.0 (2026-12-24)
 
-Nightly runs skip these (2026-12-18): each needs the Mac mini, the iPad, ESP32 hardware, another repository, or the owner's yes on cost. Phase 1 is done.
+The planned features are done, so the project stops here (owner's choice). Nothing below is scheduled; pick something up only when it is missed in daily use.
 
-- [ ] Run on the Mac mini; pairing code from `.env`; iPad setup (Add to Home Screen, Guided Access).
-- [ ] Connect the existing AI dashboard (zzemal_ai_dashboard) via its MCP server or API.
-- [ ] ESP32 mood lamp MCP server button; optional small ESP32 status display fed by the same event stream.
-- [ ] Real Mac executors for items 7 and 8: `open`/Shortcuts for quick actions, and pointer and key input (needs macOS Accessibility permission). Behind the pairing code.
-- [ ] Optional remote access (private network) after checking cost.
-- Routines stay typed in on the panel (owner's choice, 2026-12-22): no TickTick or calendar import.
+### Check on the real Mac and iPad (owner)
+
+- [ ] Setup from the README: pairing, Home Screen icon, Guided Access.
+- [ ] Mac control (R3, R4, R10, R38): buttons, trackpad and typing, prompt pasting, volume and media keys.
+- [ ] Screens (R28 to R30, R33, R37): the redesign, the start and 10-minute effects, the 나무 tab after lock / unlock, the 활동 tab, tags.
+- [ ] A Codex session on the 활동 tab.
+
+### Ideas for later
+
+- Start the server with the Mac, and back up `data/` automatically.
+- Fix a 순공 time or its tag afterwards (forgot to start, stop or pick a tag).
+- Today's to-dos and a D-day on the Dashboard.
+- Edit the panel buttons on the iPad instead of in `panel.config.json`.
+- Approve Claude Code's own permission prompts on the iPad.
+- Connect the existing AI dashboard (zzemal_ai_dashboard) through MCP or its API.
+- ESP32 mood lamp button, or a small status display.
+- Access from outside the home network, after checking cost and security.
+
+Decided against: TickTick or calendar import for routines (owner's choice, 2026-12-22).

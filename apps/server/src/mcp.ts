@@ -5,6 +5,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { createMacActionsServer, FakeMacExecutor, type MacExecutor } from './macActions.js';
 import type { ServerConfig } from './panel.js';
+import { VERSION } from './version.js';
 
 export type ToolResult = { isError: boolean; lines: string[] };
 
@@ -109,7 +110,7 @@ export class McpHub {
       }
       transport = new StdioClientTransport({ command: config.command, args: config.args ?? [], env, stderr: 'inherit' });
     }
-    const client = new Client({ name: 'zzemal-agent-panel', version: '0.1.0' });
+    const client = new Client({ name: 'zzemal-agent-panel', version: VERSION });
     try {
       await client.connect(transport, { timeout: this.timeoutMs });
       const { tools } = await client.listTools(undefined, { timeout: this.timeoutMs });
