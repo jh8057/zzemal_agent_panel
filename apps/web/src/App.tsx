@@ -47,6 +47,8 @@ export function App({ idleMs = IDLE_MS }: { idleMs?: number }) {
 
 function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
   const [tab, setTab] = useState<TabId>(DEFAULT_TAB);
+  // The Dashboard's Monday line opens 기록 with last week's report; leaving 기록 forgets it.
+  const [report, setReport] = useState(false);
   const activity = useActivity();
   // An agent changing the timer (study_start / pause / stop over MCP) shows up as activity: reload right away.
   const study = useStudy(undefined, activity.events.find((e) => e.tool.startsWith('study_'))?.id);
@@ -59,6 +61,10 @@ function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
 
   // Any tab change, including an approval jump below, restarts the idle countdown.
   useIdle(idleMs, () => setTab('dashboard'), tab);
+
+  useEffect(() => {
+    if (tab !== 'history') setReport(false);
+  }, [tab]);
 
   // A new approval request always wins: jump to it, whatever tab is open.
   useEffect(() => {
@@ -116,9 +122,19 @@ function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
         {tab === 'activity' && <ActivityTab events={activity.events} state={activity.state} focusId={activity.newApproval} />}
         {tab === 'prompts' && <PromptsTab />}
         {tab === 'trackpad' && <TrackpadTab />}
-        {tab === 'history' && <HistoryTab />}
+        {tab === 'history' && <HistoryTab report={report} reportToday={study?.week.at(-1)?.date} />}
         {tab === 'tree' && <TreeTab study={study} />}
-        {tab === 'dashboard' && <DashboardTab study={study} routines={routines} today={today} />}
+        {tab === 'dashboard' && (
+          <DashboardTab
+            study={study}
+            routines={routines}
+            today={today}
+            onOpenReport={() => {
+              setReport(true);
+              setTab('history');
+            }}
+          />
+        )}
       </main>
 
       <AgentCards cards={activity.cards} dismiss={activity.dismissCard} />
