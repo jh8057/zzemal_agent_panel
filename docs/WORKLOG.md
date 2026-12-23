@@ -2,7 +2,7 @@
 
 ## 1.0 (2026-12-24, owner asked)
 
-- Version 1.0.0: README setup, update and backup steps for the Mac; Phase 2 leftovers sorted into device checks and ideas for later; the server and its MCP servers report one version. Open: the device checks in `BACKLOG.md`.
+- Version 1.0.0 (PR #55): README setup, update and backup steps for the Mac; Phase 2 leftovers sorted into device checks and ideas for later; the server and its MCP servers report one version. Open: the device checks in `BACKLOG.md`.
 
 ## 2026-12-14
 
