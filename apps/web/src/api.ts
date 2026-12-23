@@ -250,3 +250,31 @@ export const saveRoutine = (r: RoutineInput, id?: number) =>
 export const deleteRoutine = (id: number) => routineCall(`/${id}`, '지우지 못했어요', 'DELETE');
 /** Marks a day (YYYY-MM-DD) done or not done. */
 export const checkRoutine = (id: number, date: string, done: boolean) => routineCall(`/${id}/days/${date}`, '체크하지 못했어요', 'PUT', { done });
+
+/** The Mac's output volume (0 to 100). `real: false`: nothing reached the Mac (demo, not a Mac, no pairing code), and `note` says why. */
+export type MediaState = { volume: number | null; muted: boolean | null; real: boolean; note?: string };
+export type MediaKey = 'play' | 'next' | 'previous';
+
+export async function fetchMedia(): Promise<MediaState> {
+  const res = await fetch('/api/media');
+  if (!res.ok) throw await responseError(res, '음량을 못 불러왔어요');
+  return (await res.json()) as MediaState;
+}
+
+/** `level` is a whole number from 0 to 100. */
+export async function setVolume(level: number): Promise<MediaState> {
+  const res = await fetch('/api/media/volume', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ level }),
+  });
+  if (!res.ok) throw await responseError(res, '음량을 바꾸지 못했어요');
+  return (await res.json()) as MediaState;
+}
+
+/** Presses play / pause, next or previous track on the Mac. */
+export async function pressMedia(key: MediaKey): Promise<MediaState> {
+  const res = await fetch(`/api/media/${key}`, { method: 'POST' });
+  if (!res.ok) throw await responseError(res, '누르지 못했어요');
+  return (await res.json()) as MediaState;
+}

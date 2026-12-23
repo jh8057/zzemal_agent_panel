@@ -15,6 +15,7 @@ import { isRiskyInConfig, splitTool, type PanelConfig } from './panel.js';
 import { Pairing } from './pairing.js';
 import { MAX_ROUTINES, parseRoutineInput, RoutineStore } from './routines.js';
 import { FakePromptPaster, parsePromptInput, PromptStore, type PromptPaster } from './prompts.js';
+import { FakeMediaControl, isMediaKey, parseVolume, type MediaControl } from './media.js';
 
 /** Result card shown on the iPad after a button runs. */
 export type ResultCard = { title: string; status: 'ok' | 'error'; lines: string[] };
@@ -48,6 +49,8 @@ export type AppOptions = {
   routines?: RoutineStore;
   /** Puts a prompt into the Mac's focused input box. Defaults to a fake that touches nothing. */
   paster?: PromptPaster;
+  /** Mac volume and media keys. Defaults to a fake that keeps the volume in memory. */
+  media?: MediaControl;
 };
 
 /** iPad routes that work before pairing. Hooks have their own bearer token. */
@@ -80,6 +83,7 @@ export function createApp(options: AppOptions = {}) {
   const prompts = options.prompts ?? new PromptStore(':memory:', now);
   const routines = options.routines ?? new RoutineStore(':memory:', now);
   const paster = options.paster ?? new FakePromptPaster();
+  const media = options.media ?? new FakeMediaControl();
   const app = new Hono();
 
   // Every iPad route needs the pairing cookie once a pairing code is set.
@@ -262,6 +266,36 @@ export function createApp(options: AppOptions = {}) {
       const message = err instanceof Error ? err.message : String(err);
       events.update(logged.id, { status: 'error', error: message, durationMs: Date.now() - started });
       return c.json({ error: 'paste_failed', message }, 502);
+    }
+  });
+
+  // Mac volume and media keys. Only a whole number 0 to 100 or one of the fixed keys reaches the Mac.
+  const mediaFailed = (c: { json: (body: unknown, status: 502) => Response }, err: unknown) =>
+    c.json({ error: 'media_failed', message: err instanceof Error ? err.message : String(err) }, 502);
+  app.get('/api/media', async (c) => {
+    try {
+      return c.json(await media.state());
+    } catch (err) {
+      return mediaFailed(c, err);
+    }
+  });
+  app.put('/api/media/volume', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { level?: unknown } | null;
+    const level = parseVolume(body?.level);
+    if (level === null) return c.json({ error: 'bad_volume', message: '음량은 0에서 100 사이의 정수예요' }, 400);
+    try {
+      return c.json(await media.setVolume(level));
+    } catch (err) {
+      return mediaFailed(c, err);
+    }
+  });
+  app.post('/api/media/:key', async (c) => {
+    const key = c.req.param('key');
+    if (!isMediaKey(key)) return c.json({ error: 'unknown_key' }, 400);
+    try {
+      return c.json(await media.press(key));
+    } catch (err) {
+      return mediaFailed(c, err);
     }
   });
 

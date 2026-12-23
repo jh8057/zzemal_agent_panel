@@ -27,7 +27,7 @@ Screenshots come from `node scripts/screenshots.mjs` against a running demo (nee
 
 ## What it does (planned MVP)
 
-- **Panel tab**: a 순공 timer, this week's routines, then a grid of buttons defined in one config file (focus mode, music, VS Code, Terminal, notes and so on). Each button calls an MCP tool through the panel server.
+- **Panel tab**: a 순공 timer, this week's routines, music and volume for the Mac (play / pause, previous, next and a volume slider), then a grid of buttons defined in one config file (focus mode, music, VS Code, Terminal, notes and so on). Each button calls an MCP tool through the panel server.
 - **Activity tab**: live agent sessions (SSE): a card per session saying whether it is working, needs you or is done, and a conversation feed (request → steps → answer), plus approve / reject cards for risky actions (human in the loop).
 - **Prompts tab (프롬프트)**: a library of prompts you use often. One tap pastes one into the AI's input box on the Mac (Claude Code, a chat window), or pastes and sends it.
 - **Trackpad tab**: the iPad as a mouse and keyboard for the Mac.
@@ -154,6 +154,14 @@ The Trackpad tab turns the iPad into a mouse and keyboard for the Mac: one finge
 Input goes over a WebSocket at `/api/trackpad`, opened only while the tab is on screen. The server accepts only those message types, with pointer moves clamped and text limited to 200 printable characters; it refuses connections from pages on other sites and, with pairing on, from unpaired devices.
 
 On macOS, with `PANEL_PAIRING_CODE` set, input reaches the Mac through a small Swift helper ([`apps/server/native/trackpad-helper.swift`](apps/server/native/trackpad-helper.swift)) that posts pointer, scroll and key events (CGEvent; typed text goes in character by character, so Hangul works). On the first input the server compiles it once into `data/bin/` with `xcrun swiftc` (needs the Xcode Command Line Tools: `xcode-select --install`) and starts it. macOS then asks for **Accessibility** permission for the app that runs the server (Terminal, for example): allow it in System Settings > Privacy & Security > Accessibility and restart the server. The tab shows what is going on (ready, preparing, permission missing). In `npm run demo`, on other systems, without a pairing code or with `TRACKPAD=fake`, a virtual pointer moves in the preview and nothing happens on the Mac.
+
+## Music and volume (음악·음량)
+
+A small card on the Panel tab, under the routines: ⏮ ⏯ ⏭ press the Mac's previous, play / pause and next keys (whatever app is playing: Music, Spotify, YouTube in a browser), and a slider sets the Mac's output volume from 0 to 100. The slider sends the level once it rests for a moment, so a drag is one request.
+
+On the Mac the volume is set with AppleScript (`/usr/bin/osascript -e "set volume output volume N"`, fixed path, no shell), where N is a whole number the server has checked, so no text from the iPad reaches the script; the card reads the level back with `get volume settings`. The media keys go through the trackpad helper, which posts the same system events as the keyboard's play and skip keys and needs the same Accessibility permission. Both are real exactly when the trackpad is real (macOS, `PANEL_PAIRING_CODE` set, not demo, `TRACKPAD` not `fake`). Elsewhere the volume is kept in memory and the card says that nothing reaches the Mac.
+
+API: `GET /api/media` (`{ volume, muted, real, note? }`), `PUT /api/media/volume` (`{ level: 0..100 }`, anything else is 400), `POST /api/media/play`, `/next`, `/previous` (any other key is 400).
 
 ## Study mate (순공 timer)
 

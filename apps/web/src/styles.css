@@ -217,7 +217,7 @@ h2, h3 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
 /* ───────── Shared bits ───────── */
 
 .study-card, .study-strip, .routine-card, .routine-strip, .day-grid, .session, .turn, .prompt-card, .prompt-editor,
-.calendar, .day-detail, .worklog, .result-card {
+.calendar, .day-detail, .worklog, .result-card, .media-card {
   border-radius: var(--r-lg);
   background: var(--sheet);
 }
@@ -485,6 +485,25 @@ input, textarea, select { -webkit-user-select: text; user-select: text; }
 .result-card ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: 17px; line-height: 1.6; color: var(--ink-2); }
 .result-card.result-error { background: var(--bad-soft); }
 .result-card.confirm-card { background: var(--wait-soft); }
+
+/* Music and volume: three media keys and a slider, small enough to sit under the routines. */
+.media-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 14px 20px; }
+.media-keys { display: flex; gap: 8px; }
+.media-keys button {
+  width: 52px;
+  height: 48px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--line);
+  font-size: 22px;
+  transition: transform 0.2s var(--ease);
+}
+.media-keys button:active { transform: scale(0.92); }
+.media-volume { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 180px; font-size: 20px; }
+.media-volume input { flex: 1; height: 44px; accent-color: var(--solid); }
+.media-level { min-width: 2.2em; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.media-note { flex-basis: 100%; margin: 0; font-size: 14px; color: var(--muted); }
+.media-note.error { color: var(--bad); }
 
 /* ───────── Routines ───────── */
 

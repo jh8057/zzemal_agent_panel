@@ -3,6 +3,7 @@ import { fetchPanel, runAction, type PanelButton, type ResultCard } from './api'
 import { PanelIcon } from './PanelIcon';
 import { StudyCard } from './StudyCard';
 import { RoutineCard } from './RoutineCard';
+import { MediaCard } from './MediaCard';
 import type { LiveStudy } from './useStudy';
 import type { LiveRoutines } from './useRoutines';
 
@@ -10,7 +11,11 @@ type Confirm = { button: PanelButton; message: string };
 
 type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; buttons: PanelButton[] };
 
-export function PanelTab({ study = null, routines = null }: { study?: LiveStudy | null; routines?: LiveRoutines | null } = {}) {
+export function PanelTab({
+  study = null,
+  routines = null,
+  media = false,
+}: { study?: LiveStudy | null; routines?: LiveRoutines | null; /** Shows the music and volume card. */ media?: boolean } = {}) {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [busy, setBusy] = useState<string | null>(null);
   const [card, setCard] = useState<ResultCard | null>(null);
@@ -62,6 +67,7 @@ export function PanelTab({ study = null, routines = null }: { study?: LiveStudy 
       <StudyCard study={study} />
       <div className="panel-side">
         {routines && <RoutineCard routines={routines} />}
+        {media && <MediaCard />}
         {confirm && (
           <section className="result-card confirm-card" aria-label="실행 확인">
             <h2>{confirm.message}</h2>
