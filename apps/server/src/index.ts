@@ -18,6 +18,7 @@ import { chooseMacExecutor, MAC_CALL_TIMEOUT_MS, RealMacExecutor } from './macAc
 import { startFakeEvents } from './fakeEvents.js';
 import { RoutineStore } from './routines.js';
 import { choosePromptPaster, PromptStore } from './prompts.js';
+import { chooseMediaControl, MacMediaControl } from './media.js';
 
 loadRootEnv(); // repo-root .env (git-ignored); shell variables still win
 
@@ -83,11 +84,19 @@ const paster = choosePromptPaster(
   (r): r is MacInputReceiver => r instanceof MacInputReceiver,
 );
 
+// Volume and media keys: AppleScript for the volume, the trackpad helper for play / next / previous. Real exactly when the trackpad is.
+const media = chooseMediaControl(
+  receiver,
+  { platform: process.platform, demo, paired: pairing.enabled, setting: process.env.TRACKPAD },
+  (r): r is MacInputReceiver => r instanceof MacInputReceiver,
+);
+console.log(`Volume and media keys: ${media instanceof MacMediaControl ? 'real (osascript, trackpad helper)' : 'fake'}`);
+
 // Weekly routines (same SQLite file).
 const routines = new RoutineStore(dbPath);
 if (demo) seedDemoRoutines(routines);
 
-const app = createApp({ webRoot, panel, events, mcp, mcpToken, study, pairing, prompts, paster, routines });
+const app = createApp({ webRoot, panel, events, mcp, mcpToken, study, pairing, prompts, paster, routines, media });
 
 // Close MCP connections (and stop stdio server processes) on shutdown.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

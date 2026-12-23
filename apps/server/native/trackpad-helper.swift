@@ -2,6 +2,7 @@
 // Reads one JSON input per line on stdin, already validated by the server, and posts it as a
 // pointer, scroll or key event. Writes one JSON line per input with the pointer position.
 // Needs Accessibility permission (System Settings > Privacy & Security > Accessibility).
+import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
@@ -85,6 +86,20 @@ let SHORTCUTS: [String: (CGKeyCode, CGEventFlags)] = [
   "cmd+tab": (48, .maskCommand), "cmd+w": (13, .maskCommand),
 ]
 
+// Media keys as the keyboard sends them: a system-defined event with the key code in data1 (down, then up).
+// Codes from IOKit's ev_keymap.h: NX_KEYTYPE_PLAY 16, NX_KEYTYPE_NEXT 17, NX_KEYTYPE_PREVIOUS 18.
+let MEDIA: [String: Int] = ["play": 16, "next": 17, "previous": 18]
+
+func mediaKey(_ code: Int) {
+  for down in [true, false] {
+    let state = down ? 0xa : 0xb
+    let event = NSEvent.otherEvent(
+      with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(state << 8)),
+      timestamp: 0, windowNumber: 0, context: nil, subtype: 8, data1: (code << 16) | (state << 8), data2: -1)
+    event?.cgEvent?.post(tap: .cghidEventTap)
+  }
+}
+
 // Ask macOS for Accessibility permission (shows the system prompt the first time).
 let trusted = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
 emit(["t": "status", "trusted": trusted])
@@ -103,6 +118,7 @@ while let line = readLine() {
   case "text": if let s = m["text"] as? String { typeText(s) }
   case "key": if let k = m["key"] as? String, let code = KEYS[k] { key(code) }
   case "shortcut": if let c = m["combo"] as? String, let s = SHORTCUTS[c] { key(s.0, s.1) }
+  case "media": if let k = m["key"] as? String, let code = MEDIA[k] { mediaKey(code) }
   default: continue
   }
   pointer()

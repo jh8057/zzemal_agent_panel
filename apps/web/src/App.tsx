@@ -112,7 +112,7 @@ function Panel({ idleMs, server }: { idleMs: number; server: ServerState }) {
       <main className={`content content-${tab}`} aria-labelledby={`tab-${tab}`} key={tab}>
         {/* The rail already says which screen this is, so the heading is for screen readers only. */}
         <h1 className="sr-only">{current.label}</h1>
-        {tab === 'panel' && <PanelTab study={study} routines={routines} />}
+        {tab === 'panel' && <PanelTab study={study} routines={routines} media />}
         {tab === 'activity' && <ActivityTab events={activity.events} state={activity.state} focusId={activity.newApproval} />}
         {tab === 'prompts' && <PromptsTab />}
         {tab === 'trackpad' && <TrackpadTab />}

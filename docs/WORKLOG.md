@@ -116,3 +116,7 @@
 ## 2026-12-23 (owner asked, interactive, activity tags)
 
 - R37 (PR #52): activity tags for 순공. A tag is stored by name on each study segment, so removing one never changes the past; older databases get the new column on start. Open: time recorded before this has no tag, and past runs cannot be retagged yet.
+
+## 2026-12-24 (nightly)
+
+- R38 (PR #PRNUM): music and volume on the Panel tab (⏮ ⏯ ⏭ and a 0 to 100 slider). Volume through `osascript`, media keys through the trackpad helper; fake in demo and in the cloud. Open: not tried on the real Mac yet (the Swift change was not compiled here); the PR lists what to check.

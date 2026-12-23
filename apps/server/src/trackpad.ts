@@ -7,7 +7,11 @@ export const KEYS = ['enter', 'backspace', 'tab', 'escape', 'space', 'up', 'down
 /** Shortcuts the iPad may send. Kept to a fixed list on purpose. */
 export const SHORTCUTS = ['cmd+c', 'cmd+v', 'cmd+x', 'cmd+z', 'cmd+shift+z', 'cmd+a', 'cmd+tab', 'cmd+w'] as const;
 
+/** Media keys (play / pause, next, previous), as on the Mac keyboard. */
+export const MEDIA_KEYS = ['play', 'next', 'previous'] as const;
+
 export type Key = (typeof KEYS)[number];
+export type MediaKey = (typeof MEDIA_KEYS)[number];
 export type Shortcut = (typeof SHORTCUTS)[number];
 
 /** One input from the iPad. Pointer deltas are in Mac points. */
@@ -17,7 +21,8 @@ export type InputEvent =
   | { t: 'scroll'; dx: number; dy: number }
   | { t: 'text'; text: string }
   | { t: 'key'; key: Key }
-  | { t: 'shortcut'; combo: Shortcut };
+  | { t: 'shortcut'; combo: Shortcut }
+  | { t: 'media'; key: MediaKey };
 
 const MAX_DELTA = 400;
 const MAX_TEXT = 200;
@@ -45,6 +50,8 @@ export function parseInput(raw: unknown): InputEvent | null {
       return (KEYS as readonly unknown[]).includes(m.key) ? { t: 'key', key: m.key as Key } : null;
     case 'shortcut':
       return (SHORTCUTS as readonly unknown[]).includes(m.combo) ? { t: 'shortcut', combo: m.combo as Shortcut } : null;
+    case 'media':
+      return (MEDIA_KEYS as readonly unknown[]).includes(m.key) ? { t: 'media', key: m.key as MediaKey } : null;
     default:
       return null;
   }
