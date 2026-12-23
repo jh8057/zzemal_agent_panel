@@ -316,6 +316,9 @@ input, textarea, select { -webkit-user-select: text; user-select: text; }
   white-space: nowrap;
 }
 .clock-greeting { font-size: 18px; font-weight: 500; color: var(--muted); }
+/* Mondays: last week in one line instead of the greeting. */
+.week-line { align-self: flex-start; min-height: 44px; margin: -10px 0 -10px -12px; padding: 0 12px; border: 0; border-radius: var(--r-md); background: none; color: var(--ink-2); font: inherit; font-size: 18px; font-weight: 500; text-align: left; word-break: keep-all; }
+.week-line strong { color: var(--study-ink); font-weight: 700; }
 
 /* ───────── 순공: the timer card and the dashboard's strip ───────── */
 
@@ -809,6 +812,17 @@ input, textarea, select { -webkit-user-select: text; user-select: text; }
 .worklog-actions button, .worklog-save { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; font: inherit; font-size: 16px; font-weight: 600; text-decoration: none; }
 .worklog-status { font-size: 15px; color: var(--muted); }
 
+/* Last week's report shares the work log's sheet and head. */
+.week-report { gap: 18px; }
+.week-total { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; font-size: 16px; color: var(--ink-2); }
+.week-total strong { font-size: 34px; line-height: 1.1; letter-spacing: -0.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.week-days li { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-height: 164px; font-size: 14px; color: var(--muted); }
+.week-bar { width: 100%; max-width: 36px; border-radius: 4px; background: var(--study-3); }
+.week-bar.met { background: var(--study); }
+.week-met { color: var(--ink); font-weight: 800; }
+.week-ms { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
 /* ───────── Pairing ───────── */
 
 .pair-screen { display: grid; place-items: center; min-height: 100dvh; padding: 24px; }
@@ -918,6 +932,8 @@ input, textarea, select { -webkit-user-select: text; user-select: text; }
   .content { padding: 12px 16px 16px; }
   .clock-time { font-size: clamp(88px, 21vw, 190px); }
   .activity-body, .history-body { grid-template-columns: minmax(0, 1fr); }
+  /* One column: the report goes above the calendar, or it would open off screen. */
+  .history-body > .week-report { order: -1; }
   .sessions { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
   /* One column: approvals and sessions take at most about a quarter each, the conversation the rest. */
   .activity > .activity-body { grid-template-rows: auto minmax(0, 1fr); }

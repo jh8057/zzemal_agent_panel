@@ -5,6 +5,7 @@ import { dayKey } from './useNow';
 import { DayGrid } from './DayGrid';
 import { TenMinuteBlocks } from './TenMinutes';
 import { shownTags, sumTags, TagBars, tagText } from './StudyTags';
+import { WeekReportPanel } from './WeekReport';
 import { WorkLogPanel, workLogRanges } from './WorkLogPanel';
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -26,12 +27,22 @@ export function level(ms: number) {
 
 type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; history: StudyHistory };
 
+type Props = {
+  today?: Date;
+  /** Opens with last week's report. */
+  report?: boolean;
+  /** The server's today (YYYY-MM-DD) for the report; this device's when missing. */
+  reportToday?: string;
+};
+
 /** 공부 기록: a month calendar shaded by 순공, the streak, and each day's runs and AI sessions. */
-export function HistoryTab({ today = new Date() }: { today?: Date }) {
+export function HistoryTab({ today = new Date(), report = false, reportToday }: Props) {
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [selected, setSelected] = useState(() => dayKey(today));
   const [load, setLoad] = useState<Load>({ state: 'loading' });
-  const [showLog, setShowLog] = useState(false);
+  // What is beside the calendar: the tapped day unless one of these is open.
+  const [side, setSide] = useState<'log' | 'report' | null>(report ? 'report' : null);
+  const toggle = (which: 'log' | 'report') => setSide((v) => (v === which ? null : which));
 
   useEffect(() => {
     let alive = true;
@@ -74,7 +85,10 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
             {month.getFullYear()}년 {month.getMonth() + 1}월
           </h2>
           <button aria-label="다음 달" onClick={() => move(1)}>›</button>
-          <button className="worklog-open" aria-pressed={showLog} disabled={month > today} onClick={() => setShowLog((v) => !v)}>
+          <button className="worklog-open" aria-pressed={side === 'report'} onClick={() => toggle('report')}>
+            지난주 리포트
+          </button>
+          <button className="worklog-open" aria-pressed={side === 'log'} disabled={month > today} onClick={() => toggle('log')}>
             AI 작업 기록
           </button>
         </div>
@@ -129,7 +143,7 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
                 className={`cal-day lv-${level(d.ms)}${met(d) ? ' goal-met' : ''}${d.date === todayKey ? ' today' : ''}${d.date === selected ? ' selected' : ''}`}
                 onClick={() => {
                   setSelected(d.date);
-                  setShowLog(false);
+                  setSide(null);
                 }}
               >
                 <span className="cal-num">{Number(d.date.slice(8))}</span>
@@ -143,8 +157,10 @@ export function HistoryTab({ today = new Date() }: { today?: Date }) {
               </button>
             ))}
           </div>
-          {showLog && month <= today ? (
-            <WorkLogPanel key={dayKey(month)} ranges={workLogRanges(month, today)} onClose={() => setShowLog(false)} />
+          {side === 'report' ? (
+            <WeekReportPanel today={reportToday ?? todayKey} onClose={() => setSide(null)} />
+          ) : side === 'log' && month <= today ? (
+            <WorkLogPanel key={dayKey(month)} ranges={workLogRanges(month, today)} onClose={() => setSide(null)} />
           ) : (
             <DayDetail day={day} />
           )}

@@ -120,3 +120,7 @@
 ## 2026-12-24 (nightly)
 
 - R38 (PR #53): music and volume on the Panel tab (⏮ ⏯ ⏭ and a 0 to 100 slider). Volume through `osascript`, media keys through the trackpad helper; fake in demo and in the cloud. Open: not tried on the real Mac yet (the Swift change was not compiled here); the PR lists what to check.
+
+## 2026-12-24 (owner asked, interactive, weekly report)
+
+- R39 (PR #54): 지난주 리포트, on the Dashboard on Mondays and in 기록 any day. Web only, from the existing history API. Open: time recorded before activity tags (PR #52) shows as 태그 없음.
